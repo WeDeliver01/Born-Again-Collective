@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/db/client";
 import "@/server/payments/register";
+import "@/server/shipping/register";
 import { hasWebhookSource, headersForInbox, receiveWebhook } from "@/server/payments/webhooks";
 import { clientIp } from "@/server/request-ip";
 

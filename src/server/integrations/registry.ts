@@ -88,6 +88,13 @@ export const integrations = [
     fields: [
       { name: "apiKey", label: "ShipLogic API key", secret: true, required: true },
       {
+        name: "webhookSecret",
+        label: "Tracking webhook auth key",
+        secret: true,
+        required: false,
+        help: "Optional. Make up a long random value, enter it here and as the auth key on the ShipLogic tracking webhook. Without it, tracking is still checked on a schedule.",
+      },
+      {
         name: "accountReference",
         label: "Account reference",
         secret: false,
@@ -95,14 +102,6 @@ export const integrations = [
         help: "Your Courier Guy account number, if your ShipLogic login has more than one.",
       },
     ],
-  },
-  {
-    key: "pudo",
-    name: "Pudo",
-    category: "shipping",
-    purpose: "Locker deliveries: customer picks a Pudo locker at checkout.",
-    hasModes: false,
-    fields: [{ name: "apiKey", label: "API key", secret: true, required: true }],
   },
   {
     key: "resend",

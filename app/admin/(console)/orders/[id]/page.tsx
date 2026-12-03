@@ -23,8 +23,8 @@ import {
   confirmRefundAction,
   refundAction,
   resendEmailAction,
-  setStatusAction,
 } from "../actions";
+import { FulfilmentCard, ShipmentsCard } from "./shipping-cards";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -68,17 +68,6 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const top = lines.filter((l) => !l.parentLineId);
   const paid = o.paymentStatus !== "unpaid";
   const leadDays = Math.max(0, ...lines.map((l) => l.leadTimeDays));
-  const nextSteps: { status: string; label: string }[] =
-    o.status === "processing"
-      ? o.delivery?.method === "pickup"
-        ? [{ status: "ready_for_pickup", label: "Mark ready to collect" }]
-        : [{ status: "shipped", label: "Mark shipped without booking a courier" }]
-      : o.status === "ready_for_pickup"
-        ? [{ status: "collected", label: "Mark collected" }]
-        : o.status === "shipped"
-          ? [{ status: "delivered", label: "Mark delivered" }]
-          : [];
-
   return (
     <>
       <PageHeader
@@ -217,21 +206,8 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
             </Card>
           ) : null}
 
-          {paid && nextSteps.length && o.status !== "cancelled" ? (
-            <Card>
-              <CardHeader title="Fulfilment" />
-              <div className="flex flex-wrap gap-3 px-6 py-6">
-                {nextSteps.map((s) => (
-                  <ActionForm
-                    key={s.status}
-                    action={setStatusAction.bind(null, o.id, s.status)}
-                    submitLabel={s.label}
-                    variant="secondary"
-                  />
-                ))}
-              </div>
-            </Card>
-          ) : null}
+          {paid && o.status !== "cancelled" ? <FulfilmentCard order={o} /> : null}
+          <ShipmentsCard orderId={o.id} />
 
           {paid && (refundable > 0 || refunds.length) ? (
             <Card>

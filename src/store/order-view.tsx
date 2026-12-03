@@ -2,6 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { type DbOrTx, schema } from "@/db/client";
 import { DELIVERY_LABELS } from "@/server/orders/context";
 import { getSetting } from "@/server/settings/service";
+import { CARRIER_NAMES, SHIPMENT_STATUS_LABELS } from "@/server/shipping/shipments";
 import { formatDateTime, formatMoney } from "@/ui/format";
 import { LineDetails } from "./line-summary";
 
@@ -86,16 +87,17 @@ export async function OrderView({
           </section>
         ) : null}
 
-        {shipments.filter((x) => x.trackingReference).length ? (
+        {shipments.filter((x) => x.trackingReference && x.status !== "cancelled").length ? (
           <section>
             <h2 className="mb-3 text-[17px] font-medium">Tracking</h2>
             {shipments
-              .filter((x) => x.trackingReference)
+              .filter((x) => x.trackingReference && x.status !== "cancelled")
               .map((x) => (
                 <p key={x.id} className="text-[15px]">
-                  {DELIVERY_LABELS[x.provider === "manual" ? "courier_guy" : x.provider] ?? x.provider}:{" "}
+                  {CARRIER_NAMES[x.provider] ?? x.serviceName}:{" "}
                   <span className="font-mono">{x.trackingReference}</span>{" "}
-                  {x.trackingUrl ? (
+                  <span className="text-muted">· {SHIPMENT_STATUS_LABELS[x.status]}</span>{" "}
+                  {x.trackingUrl && !x.trackingUrl.includes(`/orders/${order.number}`) ? (
                     <a href={x.trackingUrl} className="underline" target="_blank" rel="noreferrer">
                       Track parcel
                     </a>

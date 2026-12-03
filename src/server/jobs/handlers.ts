@@ -5,6 +5,7 @@ import { env } from "@/env";
 import { sendEmailJob } from "@/server/notifications/handler";
 import { expireOrder } from "@/server/orders/lifecycle";
 import { getSetting } from "@/server/settings/service";
+import { trackOpenShipments } from "@/server/shipping/courier-guy";
 import { enqueue } from "./queue";
 import type { JobHandler, Schedule } from "./runner";
 
@@ -81,15 +82,22 @@ export const reviewRequestJob: JobHandler = async (payload, { db }) => {
   });
 };
 
+/** Check open Courier Guy shipments that are due a tracking update. */
+export const trackSweep: JobHandler = async (_payload, { db }) => {
+  await trackOpenShipments(db);
+};
+
 export const handlers: Record<string, JobHandler> = {
   "maintenance.prune_logs": pruneLogs,
   "notify.email": sendEmailJob,
   "order.expire": expireOrderJob,
   "orders.expire_sweep": expireSweep,
   "reviews.request": reviewRequestJob,
+  "shipments.track_sweep": trackSweep,
 };
 
 export const schedules: Schedule[] = [
   { type: "maintenance.prune_logs", everyMinutes: 24 * 60 },
   { type: "orders.expire_sweep", everyMinutes: 5 },
+  { type: "shipments.track_sweep", everyMinutes: 15 },
 ];

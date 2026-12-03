@@ -25,9 +25,10 @@ export default async function CheckoutPage() {
   const db = getDb();
   const cart = id ? await loadCart(db, id) : null;
   if (!cart || cart.lines.length === 0 || cart.hasProblems) redirect("/cart");
-  const [methods, pickup, vat, window] = await Promise.all([
+  const [methods, pickup, pudo, vat, window] = await Promise.all([
     availablePaymentMethods(db),
     getSetting(db, "shipping.pickup"),
+    getSetting(db, "shipping.pudo"),
     getSetting(db, "tax.vat"),
     getSetting(db, "orders.payment_window"),
   ]);
@@ -79,7 +80,7 @@ export default async function CheckoutPage() {
               : PAYMENT_DETAIL[m]!,
         }))}
         pickup={pickup}
-        lockersEnabled={false}
+        lockers={{ enabled: pudo.enabled, finderUrl: pudo.finderUrl }}
         subtotalCents={cart.totals.subtotalCents}
         discountCents={cart.totals.discountCents}
         vatRatePercent={vat.enabled ? vat.ratePercent : null}

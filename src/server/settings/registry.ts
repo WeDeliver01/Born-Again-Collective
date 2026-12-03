@@ -135,6 +135,41 @@ export const settingDefinitions = {
     schema: z.object({ enabled: z.boolean(), address: z.string().max(240), hours: z.string().max(240) }),
     default: { enabled: false, address: "", hours: "" },
   },
+  "shipping.pudo": {
+    group: "Shipping",
+    label: "Pudo lockers",
+    description:
+      "Let customers collect from a Pudo locker. They name their locker at checkout and pay the Pudo flat rate under Courier fallback rates. You book the parcel in the Pudo portal and enter the tracking number on the order.",
+    schema: z.object({
+      enabled: z.boolean(),
+      finderUrl: z.union([z.url(), z.literal("")]),
+    }),
+    default: { enabled: false, finderUrl: "https://www.pudo.co.za" },
+  },
+  "shipping.booking": {
+    group: "Shipping",
+    label: "Courier bookings",
+    description:
+      "Used when you book The Courier Guy from an order. Parcels are collected from the address in Store profile.",
+    schema: z.object({
+      collectionInstructions: z.string().max(240),
+      defaultServiceCode: z.string().trim().max(20),
+      trackingUrlTemplate: z.union([
+        z
+          .string()
+          .max(300)
+          .regex(/\{ref\}/, "Must contain {ref}"),
+        z.literal(""),
+      ]),
+      trackEveryMinutes: z.number().int().min(30).max(1_440),
+    }),
+    default: {
+      collectionInstructions: "",
+      defaultServiceCode: "ECO",
+      trackingUrlTemplate: "",
+      trackEveryMinutes: 60,
+    },
+  },
   "gifting.message": {
     group: "Gifting",
     label: "Gift message card",

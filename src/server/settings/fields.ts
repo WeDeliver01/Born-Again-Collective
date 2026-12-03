@@ -106,6 +106,37 @@ export const settingFields: Record<SettingKey, SettingField[]> = {
     { path: "address", label: "Pickup address", type: "textarea" },
     { path: "hours", label: "Collection hours", type: "textarea" },
   ],
+  "shipping.pudo": [
+    { path: "enabled", label: "Offer Pudo lockers", type: "boolean" },
+    {
+      path: "finderUrl",
+      label: "Locker finder link",
+      type: "text",
+      help: "Shown at checkout so customers can look up their nearest locker.",
+    },
+  ],
+  "shipping.booking": [
+    {
+      path: "defaultServiceCode",
+      label: "Default service level",
+      type: "text",
+      maxLength: 20,
+      help: "ShipLogic service level code used when the checkout price was a flat rate, for example ECO or ONX.",
+    },
+    {
+      path: "collectionInstructions",
+      label: "Collection instructions for the driver",
+      type: "textarea",
+      maxLength: 240,
+    },
+    {
+      path: "trackingUrlTemplate",
+      label: "Public tracking page (optional)",
+      type: "text",
+      help: "A link with {ref} where the tracking number goes. Leave blank to send customers to their order page, which shows tracking.",
+    },
+    { path: "trackEveryMinutes", label: "Check tracking every", type: "integer", suffix: "minutes", min: 30 },
+  ],
   "gifting.message": [
     { path: "maxLength", label: "Message length", type: "integer", suffix: "characters", min: 20 },
   ],

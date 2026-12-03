@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, eq, gt, inArray } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { type DbOrTx, schema } from "@/db/client";
 import type { Address, DeliveryMethod, DeliverySelection } from "@/db/schema/commerce";
 import { freeShipping } from "@/server/cart/pricing";
@@ -8,7 +8,8 @@ import type { CartView } from "@/server/cart/service";
 import { UserError } from "@/server/errors";
 import { logger } from "@/server/logger";
 import { getSetting } from "@/server/settings/service";
-import { buildParcels } from "./parcels";
+import { parcelsFor } from "./packing";
+import "./register";
 import { rateProviders } from "./providers";
 import type { Rate } from "./types";
 
@@ -50,16 +51,11 @@ export async function getDeliveryOptions(
   address: Address | null,
   opts: { lockerId?: string; lockerName?: string } = {},
 ): Promise<DeliveryOption[]> {
-  const [pickup, fallbackRates, freeRule, products] = await Promise.all([
+  const [pickup, pudo, fallbackRates, freeRule] = await Promise.all([
     getSetting(db, "shipping.pickup"),
+    getSetting(db, "shipping.pudo"),
     getSetting(db, "shipping.fallback_rates"),
     getSetting(db, "shipping.free_threshold"),
-    cart.lines.length
-      ? db
-          .select()
-          .from(schema.products)
-          .where(inArray(schema.products.id, [...new Set(cart.lines.map((l) => l.productId))]))
-      : Promise.resolve([]),
   ]);
   const rates: (Rate & { fallback: boolean; detail?: string })[] = [];
   if (pickup.enabled) {
@@ -73,14 +69,21 @@ export async function getDeliveryOptions(
     });
   }
   if (address) {
-    const parcels = buildParcels(cart, products);
+    const parcels = await parcelsFor(
+      db,
+      cart.lines.map((l) => ({
+        productId: l.parentId ? null : l.productId,
+        units: l.units,
+        weightGrams: l.weightGrams,
+      })),
+    );
     const declared = cart.totals.subtotalCents - cart.totals.discountCents;
     for (const provider of rateProviders()) {
-      if (provider.method === "pudo" && !opts.lockerId) continue;
+      if (provider.method === "pudo") continue;
       let live: Rate[] | null = null;
       try {
         live = await withTimeout(
-          provider.rates({
+          provider.rates(db, {
             address,
             lockerId: opts.lockerId,
             parcels,
@@ -95,12 +98,12 @@ export async function getDeliveryOptions(
       if (live?.length) rates.push(...live.map((r) => ({ ...r, fallback: false })));
       else rates.push(fallbackRate(provider.method, address, fallbackRates, opts.lockerName));
     }
-    // Couriers not set up at all still get the admin's flat rate.
-    for (const m of ["courier_guy", "pudo"] as const) {
-      if (m === "pudo" && !opts.lockerId) continue;
-      if (!rates.some((r) => r.method === m))
-        rates.push(fallbackRate(m, address, fallbackRates, opts.lockerName));
-    }
+    // A courier not set up at all still gets the admin's flat rate.
+    if (!rates.some((r) => r.method === "courier_guy"))
+      rates.push(fallbackRate("courier_guy", address, fallbackRates));
+    // Pudo charges a fixed price per box size, so its rate is the admin's Pudo price, not a fallback.
+    if (pudo.enabled && opts.lockerId)
+      rates.push({ ...fallbackRate("pudo", address, fallbackRates, opts.lockerName), fallback: false });
   }
   const after = cart.totals.subtotalCents - cart.totals.discountCents;
   const couponFree = Boolean(cart.coupon?.ok && cart.coupon.freeShipping);

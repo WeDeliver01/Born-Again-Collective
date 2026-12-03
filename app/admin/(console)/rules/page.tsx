@@ -19,7 +19,7 @@ export default function RulesPage() {
       />
       <div className="space-y-10">
         {groups.map((g) => (
-          <section key={g}>
+          <section key={g} id={g} className="scroll-mt-6">
             <h2 className="mb-3 text-[13px] font-medium tracking-[0.08em] text-muted uppercase">{g}</h2>
             <div className="space-y-4">
               {keys

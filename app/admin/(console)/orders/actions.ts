@@ -8,6 +8,7 @@ import { isUserError } from "@/server/errors";
 import { logger } from "@/server/logger";
 import "@/server/payments/register";
 import { ORDER_STATUSES, type OrderStatus } from "@/db/schema/commerce";
+import type { Actor } from "@/server/audit";
 import { enqueue } from "@/server/jobs/queue";
 import {
   addOrderNote,
@@ -18,6 +19,8 @@ import {
 } from "@/server/orders/lifecycle";
 import { confirmPendingRefund, refundOrder } from "@/server/payments/refunds";
 import { randsToCents } from "@/server/settings/fields";
+import { bookCourierGuy, cancelCourierGuy, trackCourierGuy } from "@/server/shipping/courier-guy";
+import { createManualShipment, SHIPMENT_STATUS_LABELS } from "@/server/shipping/shipments";
 
 const done = (id: string) => {
   revalidatePath(`/admin/orders/${id}`);
@@ -154,5 +157,78 @@ export async function confirmRefundAction(
     await confirmPendingRefund(tx, actor, refundId);
     done(orderId);
     return "Refund marked as completed";
+  });
+}
+
+/** Shared wrapper for actions that run their own transactions around a courier API call. */
+async function runCourier(orderId: string, fn: (actor: Actor) => Promise<string>): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const actor = await actorFor(admin);
+  try {
+    const message = await fn(actor);
+    done(orderId);
+    revalidatePath("/admin/shipping");
+    return { ok: true, message, at: Date.now() };
+  } catch (err) {
+    if (isUserError(err))
+      return { ok: false, message: err.message, fieldErrors: err.fieldErrors, at: Date.now() };
+    logger.error({ err, orderId }, "courier action failed");
+    return { ok: false, message: "Something went wrong. The error has been logged.", at: Date.now() };
+  }
+}
+
+export async function bookCourierAction(
+  orderId: string,
+  _: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  return runCourier(orderId, async (actor) => {
+    const s = await bookCourierGuy(getDb(), actor, orderId, {
+      serviceCode: str(form, "serviceCode"),
+      specialInstructions: str(form, "instructions"),
+    });
+    return `Booked. Waybill ${s.trackingReference ?? ""}. The customer has been emailed.`;
+  });
+}
+
+export async function manualShipmentAction(
+  orderId: string,
+  _: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  return runAdmin(async ({ tx, actor }) => {
+    const carrier = str(form, "carrier");
+    await createManualShipment(tx, actor, orderId, {
+      carrier: carrier === "pudo" || carrier === "courier_guy" ? carrier : "other",
+      carrierName: str(form, "carrierName"),
+      trackingReference: str(form, "trackingReference"),
+      trackingUrl: str(form, "trackingUrl"),
+    });
+    done(orderId);
+    return "Marked shipped. The customer has been emailed.";
+  });
+}
+
+export async function trackNowAction(
+  orderId: string,
+  shipmentId: string,
+  _: ActionState,
+  _form: FormData,
+): Promise<ActionState> {
+  return runCourier(orderId, async () => {
+    const status = await getDb().transaction((tx) => trackCourierGuy(tx, shipmentId));
+    return status ? `Tracking checked: ${SHIPMENT_STATUS_LABELS[status]}` : "The courier had no update.";
+  });
+}
+
+export async function cancelShipmentAction(
+  orderId: string,
+  shipmentId: string,
+  _: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  return runCourier(orderId, async (actor) => {
+    await cancelCourierGuy(getDb(), actor, shipmentId, str(form, "reason") || "Cancelled by admin");
+    return "Shipment cancelled. The order is back to being prepared.";
   });
 }

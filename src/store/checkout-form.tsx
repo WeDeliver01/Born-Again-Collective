@@ -24,7 +24,7 @@ export interface CheckoutProps {
   provinces: readonly string[];
   paymentMethods: { method: string; label: string; detail: string }[];
   pickup: { enabled: boolean; address: string; hours: string };
-  lockersEnabled: boolean;
+  lockers: { enabled: boolean; finderUrl: string };
   subtotalCents: number;
   discountCents: number;
   vatRatePercent: number | null;
@@ -78,7 +78,13 @@ export function CheckoutForm(p: CheckoutProps) {
     },
   );
   const [contact, setContact] = useState({ ...p.initial });
-  const [locker, _setLocker] = useState<LockerChoice | null>(null);
+  const [lockerText, setLockerText] = useState("");
+  const locker: LockerChoice | null = useMemo(() => {
+    const name = lockerText.trim().replace(/\s+/g, " ");
+    return name.length >= 3
+      ? { id: name.toLowerCase().slice(0, 60), name: name.slice(0, 120), address: "" }
+      : null;
+  }, [lockerText]);
   const [options, setOptions] = useState<Option[]>([]);
   const [quoteId, setQuoteId] = useState("");
   const [loading, setLoading] = useState(false);
@@ -156,10 +162,10 @@ export function CheckoutForm(p: CheckoutProps) {
   const tabs = useMemo(
     () => [
       { key: "delivery" as const, label: "Courier to my door" },
-      ...(p.lockersEnabled ? [{ key: "locker" as const, label: "Pudo locker" }] : []),
+      ...(p.lockers.enabled ? [{ key: "locker" as const, label: "Pudo locker" }] : []),
       ...(p.pickup.enabled ? [{ key: "pickup" as const, label: "Collect" }] : []),
     ],
-    [p.lockersEnabled, p.pickup.enabled],
+    [p.lockers.enabled, p.pickup.enabled],
   );
 
   const saveContact = () => {
@@ -282,9 +288,28 @@ export function CheckoutForm(p: CheckoutProps) {
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               {type === "locker" ? (
-                <p className="text-[13px] text-muted sm:col-span-2">
-                  Your address is used for the courier's records and your invoice.
-                </p>
+                <div className="space-y-2 sm:col-span-2">
+                  <F
+                    label="Your Pudo locker"
+                    name="lockerSearch"
+                    placeholder="Locker name or code, for example Engen Rivonia"
+                    value={lockerText}
+                    onChange={(e) => setLockerText(e.target.value)}
+                    error={errors.locker}
+                  />
+                  <p className="text-[13px] text-muted">
+                    {p.lockers.finderUrl ? (
+                      <>
+                        <a href={p.lockers.finderUrl} target="_blank" rel="noreferrer" className="underline">
+                          Find your nearest locker
+                        </a>
+                        , then type its name here.{" "}
+                      </>
+                    ) : null}
+                    Pudo sends you a collection code when your parcel is in the locker. Your address below is
+                    used for the courier's records and your invoice.
+                  </p>
+                </div>
               ) : null}
               <F
                 label="Street address"

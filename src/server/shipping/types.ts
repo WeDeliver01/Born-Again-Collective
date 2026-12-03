@@ -1,3 +1,4 @@
+import type { DbOrTx } from "@/db/client";
 import type { Address, DeliveryMethod } from "@/db/schema/commerce";
 
 export interface Parcel {
@@ -5,6 +6,8 @@ export interface Parcel {
   lengthMm: number;
   widthMm: number;
   heightMm: number;
+  /** Box name, shown on the courier's waybill. */
+  description?: string;
 }
 
 export interface RateRequest {
@@ -27,5 +30,5 @@ export interface Rate {
 /** A courier the checkout can ask for live prices. Returns null when not set up or switched off. */
 export interface RateProvider {
   method: Exclude<DeliveryMethod, "pickup">;
-  rates(req: RateRequest): Promise<Rate[] | null>;
+  rates(db: DbOrTx, req: RateRequest): Promise<Rate[] | null>;
 }

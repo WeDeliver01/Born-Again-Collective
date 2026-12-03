@@ -33,7 +33,7 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
   {
     label: "Operations",
     items: [
-      { href: "/admin/shipping", label: "Shipping", icon: "Truck", phase: 4 },
+      { href: "/admin/shipping", label: "Shipping", icon: "Truck" },
       { href: "/admin/design", label: "Design", icon: "Palette", phase: 7 },
       { href: "/admin/rules", label: "Business rules", icon: "SlidersHorizontal" },
       { href: "/admin/integrations", label: "Integrations", icon: "Plug" },
