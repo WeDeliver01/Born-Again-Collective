@@ -23,9 +23,9 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
   {
     label: "Catalogue",
     items: [
-      { href: "/admin/products", label: "Products", icon: "Shirt", phase: 1 },
-      { href: "/admin/inventory", label: "Inventory", icon: "Boxes", phase: 1 },
-      { href: "/admin/collections", label: "Collections", icon: "LayoutGrid", phase: 1 },
+      { href: "/admin/products", label: "Products", icon: "Shirt" },
+      { href: "/admin/inventory", label: "Inventory", icon: "Boxes" },
+      { href: "/admin/collections", label: "Collections", icon: "LayoutGrid" },
       { href: "/admin/promotions", label: "Promotions", icon: "Ticket", phase: 2 },
       { href: "/admin/reviews", label: "Reviews", icon: "Star", phase: 6 },
     ],

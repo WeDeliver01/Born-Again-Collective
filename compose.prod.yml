@@ -6,6 +6,9 @@ x-app: &app
   image: born-again-collective:latest
   env_file: .env
   restart: unless-stopped
+  # Product photos live on the VPS disk. Back this volume up with the database (docs/RUNBOOK.md).
+  volumes:
+    - media:/app/storage/media
   logging:
     driver: json-file
     options: { max-size: "10m", max-file: "5" }
@@ -39,3 +42,6 @@ services:
     healthcheck:
       disable: true
     profiles: ["tools"]
+
+volumes:
+  media:

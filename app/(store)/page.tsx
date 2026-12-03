@@ -1,24 +1,100 @@
-export default function Home() {
+import Link from "next/link";
+import { getDb } from "@/db/client";
+import { listProducts } from "@/server/catalog/queries";
+import { getStoreChrome } from "@/store/chrome";
+import { ProductGrid } from "@/store/product-card";
+import { buttonClass } from "@/ui/button";
+import { mediaSrc, mediaSrcSet } from "@/ui/media";
+
+export default async function Home() {
+  const db = getDb();
+  const [{ profile, collections }, featured] = await Promise.all([
+    getStoreChrome(),
+    listProducts(db, { sort: "featured", limit: 8 }),
+  ]);
   return (
-    <main className="flex min-h-dvh flex-col">
-      <header className="border-b border-line">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <span className="text-[15px] font-semibold tracking-[0.18em] uppercase">Born Again Collective</span>
-          <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden />
-        </div>
-      </header>
-      <section className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-6 py-32 text-center">
-        <p className="text-[13px] font-medium tracking-[0.2em] text-gold-deep uppercase">Coming soon</p>
-        <h1 className="mt-6 font-display text-5xl leading-[1.05] font-medium tracking-[-0.01em] sm:text-7xl">
+    <>
+      <section className="mx-auto flex max-w-7xl flex-col items-center px-5 pt-24 pb-20 text-center sm:px-8 sm:pt-32">
+        <p className="text-[12px] font-medium tracking-[0.24em] text-gold-deep uppercase">{profile.name}</p>
+        <h1 className="mt-6 font-display text-5xl leading-[1.02] font-medium tracking-[-0.01em] sm:text-7xl lg:text-8xl">
           Made new.
           <br />
           <span className="italic">Worn with purpose.</span>
         </h1>
         <p className="mt-8 max-w-xl text-lg text-muted">
-          Christian apparel, personalised baptism shirts and gift boxes, crafted with care.
+          {profile.tagline ||
+            "Christian apparel, personalised baptism shirts and gift boxes, made with care."}
         </p>
-        <div className="mt-12 h-px w-24 bg-gold" aria-hidden />
+        <div className="mt-10 flex flex-wrap justify-center gap-3">
+          <Link href="/shop" className={buttonClass("primary", "lg")}>
+            Shop the collection
+          </Link>
+          {collections[0] ? (
+            <Link href={`/collections/${collections[0].slug}`} className={buttonClass("secondary", "lg")}>
+              {collections[0].title}
+            </Link>
+          ) : null}
+        </div>
       </section>
-    </main>
+
+      {featured.length ? (
+        <section className="mx-auto max-w-7xl px-5 sm:px-8">
+          <div className="mb-8 flex items-end justify-between">
+            <h2 className="font-display text-3xl font-medium sm:text-4xl">Featured</h2>
+            <Link href="/shop" className="text-[14px] text-ink-soft hover:text-ink">
+              View all
+            </Link>
+          </div>
+          <ProductGrid products={featured} />
+        </section>
+      ) : null}
+
+      {collections.length ? (
+        <section className="mx-auto mt-28 max-w-7xl px-5 sm:px-8">
+          <h2 className="mb-8 font-display text-3xl font-medium sm:text-4xl">Collections</h2>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {collections.slice(0, 6).map((c) => (
+              <Link
+                key={c.id}
+                href={`/collections/${c.slug}`}
+                className="group relative block aspect-[4/3] overflow-hidden rounded-[var(--radius-lg)] bg-ink"
+              >
+                {c.image ? (
+                  // biome-ignore lint/performance/noImgElement: served pre-sized from /media
+                  <img
+                    src={mediaSrc(c.image, 960)}
+                    srcSet={mediaSrcSet(c.image)}
+                    sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                    alt=""
+                    loading="lazy"
+                    className="h-full w-full object-cover opacity-80 transition duration-700 group-hover:scale-[1.03]"
+                  />
+                ) : null}
+                <div className="absolute inset-0 flex flex-col justify-end bg-ink/35 p-6">
+                  <span className="font-display text-2xl text-paper">{c.title}</span>
+                  <span className="mt-1 text-[13px] text-gold">Shop now</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <section className="mx-auto mt-28 max-w-7xl px-5 sm:px-8">
+        <div className="grid gap-px overflow-hidden rounded-[var(--radius-lg)] border border-line bg-line sm:grid-cols-3">
+          {[
+            ["Personalised baptism shirts", "Choose a verse, add your date. Printed for you."],
+            ["Gift boxes", "Ready to give, with a handwritten-style message card."],
+            ["Church and group orders", "Lower prices from 10 shirts. Ask for a quote."],
+          ].map(([t, d]) => (
+            <div key={t} className="bg-paper p-8">
+              <div className="mb-5 h-px w-10 bg-gold" aria-hidden />
+              <h3 className="text-[16px] font-medium">{t}</h3>
+              <p className="mt-2 text-[14px] text-muted">{d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
   );
 }

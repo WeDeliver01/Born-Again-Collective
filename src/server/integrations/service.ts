@@ -2,16 +2,10 @@ import { eq } from "drizzle-orm";
 import { type DbOrTx, schema } from "@/db/client";
 import { type Actor, audit } from "@/server/audit";
 import { appKeyring, type Keyring, open, seal } from "@/server/crypto/secretbox";
+import { UserError } from "@/server/errors";
 import { getIntegration, type IntegrationDefinition, type IntegrationKey } from "./registry";
 
-export class IntegrationInputError extends Error {
-  constructor(
-    message: string,
-    readonly fieldErrors: Record<string, string> = {},
-  ) {
-    super(message);
-  }
-}
+export class IntegrationInputError extends UserError {}
 
 /** What the admin may see about an integration. Never contains a secret. */
 export interface IntegrationView {

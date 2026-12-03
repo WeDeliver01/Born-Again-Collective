@@ -15,7 +15,12 @@ const securityHeaders = [
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
-  serverExternalPackages: ["pino", "postgres"],
+  experimental: {
+    // Product photos from phones are large; the server resizes them on upload.
+    serverActions: { bodySizeLimit: "40mb" },
+    proxyClientMaxBodySize: "40mb",
+  },
+  serverExternalPackages: ["pino", "postgres", "sharp"],
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: supabaseHost
