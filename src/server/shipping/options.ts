@@ -1,0 +1,211 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { and, eq, gt, inArray } from "drizzle-orm";
+import { type DbOrTx, schema } from "@/db/client";
+import type { Address, DeliveryMethod, DeliverySelection } from "@/db/schema/commerce";
+import { freeShipping } from "@/server/cart/pricing";
+import type { CartView } from "@/server/cart/service";
+import { UserError } from "@/server/errors";
+import { logger } from "@/server/logger";
+import { getSetting } from "@/server/settings/service";
+import { buildParcels } from "./parcels";
+import { rateProviders } from "./providers";
+import type { Rate } from "./types";
+
+const QUOTE_MINUTES = 30;
+const LIVE_TIMEOUT_MS = 8_000;
+
+export interface DeliveryOption {
+  quoteId: string;
+  method: DeliveryMethod;
+  serviceCode: string;
+  serviceName: string;
+  amountCents: number;
+  /** Price before a free-delivery rule applied. */
+  listAmountCents: number;
+  fallback: boolean;
+  estimate: string | null;
+  detail: string | null;
+}
+
+export function addressKey(a: Address | null, lockerId?: string): string {
+  if (!a) return lockerId ? `locker:${lockerId}` : "none";
+  const norm = [a.line1, a.line2 ?? "", a.suburb ?? "", a.city, a.province, a.postalCode, lockerId ?? ""]
+    .map((s) => s.trim().toLowerCase())
+    .join("|");
+  return createHash("sha256").update(norm).digest("hex").slice(0, 32);
+}
+
+const withTimeout = <T>(p: Promise<T>, ms: number) =>
+  Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error("Timed out")), ms))]);
+
+/**
+ * Delivery choices for a cart and address. Live courier prices when the courier answers in time,
+ * the admin's flat rates when it does not, so checkout never stalls. Each option is stored as a
+ * quote the order must reference, so the price charged is the price shown.
+ */
+export async function getDeliveryOptions(
+  db: DbOrTx,
+  cart: CartView,
+  address: Address | null,
+  opts: { lockerId?: string; lockerName?: string } = {},
+): Promise<DeliveryOption[]> {
+  const [pickup, fallbackRates, freeRule, products] = await Promise.all([
+    getSetting(db, "shipping.pickup"),
+    getSetting(db, "shipping.fallback_rates"),
+    getSetting(db, "shipping.free_threshold"),
+    cart.lines.length
+      ? db
+          .select()
+          .from(schema.products)
+          .where(inArray(schema.products.id, [...new Set(cart.lines.map((l) => l.productId))]))
+      : Promise.resolve([]),
+  ]);
+  const rates: (Rate & { fallback: boolean; detail?: string })[] = [];
+  if (pickup.enabled) {
+    rates.push({
+      method: "pickup",
+      serviceCode: "pickup",
+      serviceName: "Collect from our studio",
+      amountCents: 0,
+      fallback: false,
+      detail: pickup.address,
+    });
+  }
+  if (address) {
+    const parcels = buildParcels(cart, products);
+    const declared = cart.totals.subtotalCents - cart.totals.discountCents;
+    for (const provider of rateProviders()) {
+      if (provider.method === "pudo" && !opts.lockerId) continue;
+      let live: Rate[] | null = null;
+      try {
+        live = await withTimeout(
+          provider.rates({
+            address,
+            lockerId: opts.lockerId,
+            parcels,
+            declaredValueCents: declared,
+            correlationId: cart.id,
+          }),
+          LIVE_TIMEOUT_MS,
+        );
+      } catch (err) {
+        logger.warn({ err, method: provider.method }, "live delivery rate failed, using fallback");
+      }
+      if (live?.length) rates.push(...live.map((r) => ({ ...r, fallback: false })));
+      else rates.push(fallbackRate(provider.method, address, fallbackRates, opts.lockerName));
+    }
+    // Couriers not set up at all still get the admin's flat rate.
+    for (const m of ["courier_guy", "pudo"] as const) {
+      if (m === "pudo" && !opts.lockerId) continue;
+      if (!rates.some((r) => r.method === m))
+        rates.push(fallbackRate(m, address, fallbackRates, opts.lockerName));
+    }
+  }
+  const after = cart.totals.subtotalCents - cart.totals.discountCents;
+  const couponFree = Boolean(cart.coupon?.ok && cart.coupon.freeShipping);
+  const key = addressKey(address, opts.lockerId);
+  const expiresAt = new Date(Date.now() + QUOTE_MINUTES * 60_000);
+  const out: DeliveryOption[] = [];
+  for (const r of rates) {
+    const free = r.method !== "pickup" && (couponFree || freeShipping(freeRule, after, r.method).qualifies);
+    const amount = free ? 0 : r.amountCents;
+    const [q] = await db
+      .insert(schema.checkoutQuotes)
+      .values({
+        cartId: cart.id,
+        method: r.method,
+        serviceCode: r.serviceCode,
+        serviceName: r.serviceName,
+        amountCents: amount,
+        fallback: r.fallback,
+        estimate: r.estimate ?? null,
+        addressKey: key,
+        expiresAt,
+      })
+      .returning({ id: schema.checkoutQuotes.id });
+    out.push({
+      quoteId: q!.id,
+      method: r.method,
+      serviceCode: r.serviceCode,
+      serviceName: r.serviceName,
+      amountCents: amount,
+      listAmountCents: r.amountCents,
+      fallback: r.fallback,
+      estimate: r.estimate ?? null,
+      detail: r.detail ?? null,
+    });
+  }
+  return out.sort(
+    (a, b) =>
+      (a.method === "pickup" ? 1 : 0) - (b.method === "pickup" ? 1 : 0) || a.amountCents - b.amountCents,
+  );
+}
+
+function fallbackRate(
+  method: "courier_guy" | "pudo",
+  address: Address,
+  rates: {
+    courierGuyDefaultCents: number;
+    courierGuyByProvince: Partial<Record<string, number>>;
+    pudoCents: number;
+  },
+  lockerName?: string,
+): Rate & { fallback: boolean; detail?: string } {
+  if (method === "pudo") {
+    return {
+      method,
+      serviceCode: "pudo-flat",
+      serviceName: "Pudo locker",
+      amountCents: rates.pudoCents,
+      fallback: true,
+      estimate: "2 to 4 working days",
+      detail: lockerName,
+    };
+  }
+  return {
+    method,
+    serviceCode: "tcg-flat",
+    serviceName: "The Courier Guy, door to door",
+    amountCents: rates.courierGuyByProvince[address.province] ?? rates.courierGuyDefaultCents,
+    fallback: true,
+    estimate: "2 to 4 working days",
+  };
+}
+
+/** The quote the customer picked, checked against the cart and address it was made for. */
+export async function claimQuote(
+  db: DbOrTx,
+  quoteId: string,
+  cartId: string,
+  address: Address | null,
+  locker?: { id: string; name: string; address: string },
+): Promise<DeliverySelection> {
+  const [q] = await db
+    .select()
+    .from(schema.checkoutQuotes)
+    .where(
+      and(
+        eq(schema.checkoutQuotes.id, quoteId),
+        eq(schema.checkoutQuotes.cartId, cartId),
+        gt(schema.checkoutQuotes.expiresAt, new Date()),
+      ),
+    );
+  if (!q) throw new UserError("Delivery prices have expired. Please choose delivery again.");
+  if (
+    q.method !== "pickup" &&
+    q.addressKey !== addressKey(address, q.method === "pudo" ? locker?.id : undefined)
+  ) {
+    throw new UserError("Your address changed. Please choose delivery again.");
+  }
+  if (q.method === "pudo" && !locker) throw new UserError("Choose a Pudo locker.");
+  return {
+    method: q.method,
+    serviceCode: q.serviceCode,
+    serviceName: q.serviceName,
+    amountCents: q.amountCents,
+    fallback: q.fallback,
+    estimate: q.estimate ?? undefined,
+    locker: q.method === "pudo" ? locker : undefined,
+  };
+}

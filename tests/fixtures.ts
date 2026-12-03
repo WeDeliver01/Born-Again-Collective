@@ -49,6 +49,7 @@ export const COMMERCE_TABLES = [
   "reviews",
   "quote_requests",
   "analytics_events",
+  "notification_templates",
 ];
 
 export const core = (over: Record<string, unknown> = {}) => ({

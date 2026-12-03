@@ -197,3 +197,12 @@ export const systemEvents = pgTable(
   },
   (t) => [index("system_events_created_idx").on(t.createdAt)],
 ).enableRLS();
+
+/** Store owner's wording for customer emails and messages. Missing rows use the defaults in code. */
+export const notificationTemplates = pgTable("notification_templates", {
+  key: text("key").primaryKey(),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();

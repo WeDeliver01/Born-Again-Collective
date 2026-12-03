@@ -15,6 +15,13 @@
       "when": 1796321001311,
       "tag": "0001_commerce",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796322661110,
+      "tag": "0002_orders_notifications",
+      "breakpoints": true
     }
   ]
 }

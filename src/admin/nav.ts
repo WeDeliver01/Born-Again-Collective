@@ -14,7 +14,7 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
   {
     label: "Sales",
     items: [
-      { href: "/admin/orders", label: "Orders", icon: "ShoppingBag", phase: 2 },
+      { href: "/admin/orders", label: "Orders", icon: "ShoppingBag" },
       { href: "/admin/quotes", label: "Bulk quotes", icon: "FileText", phase: 6 },
       { href: "/admin/transactions", label: "Transactions", icon: "CreditCard", phase: 3 },
       { href: "/admin/customers", label: "Customers", icon: "Users", phase: 5 },
@@ -26,7 +26,7 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
       { href: "/admin/products", label: "Products", icon: "Shirt" },
       { href: "/admin/inventory", label: "Inventory", icon: "Boxes" },
       { href: "/admin/collections", label: "Collections", icon: "LayoutGrid" },
-      { href: "/admin/promotions", label: "Promotions", icon: "Ticket", phase: 2 },
+      { href: "/admin/promotions", label: "Promotions", icon: "Ticket" },
       { href: "/admin/reviews", label: "Reviews", icon: "Star", phase: 6 },
     ],
   },

@@ -1,5 +1,11 @@
-import { sql } from "drizzle-orm";
+import { and, eq, inArray, lte, sql } from "drizzle-orm";
+import { z } from "zod";
+import { schema } from "@/db/client";
+import { env } from "@/env";
+import { sendEmailJob } from "@/server/notifications/handler";
+import { expireOrder } from "@/server/orders/lifecycle";
 import { getSetting } from "@/server/settings/service";
+import { enqueue } from "./queue";
 import type { JobHandler, Schedule } from "./runner";
 
 /** Delete logs older than the retention set in Business rules > Log retention. */
@@ -22,8 +28,68 @@ export const pruneLogs: JobHandler = async (_payload, { db }) => {
   );
 };
 
-export const handlers: Record<string, JobHandler> = {
-  "maintenance.prune_logs": pruneLogs,
+const orderPayload = z.object({ orderId: z.uuid() });
+
+/** Cancel one unpaid order when its hold runs out. */
+export const expireOrderJob: JobHandler = async (payload, { db }) => {
+  const { orderId } = orderPayload.parse(payload);
+  await db.transaction((tx) => expireOrder(tx, orderId));
 };
 
-export const schedules: Schedule[] = [{ type: "maintenance.prune_logs", everyMinutes: 24 * 60 }];
+/** Safety net for expiry jobs that were lost: cancel any unpaid order past its hold. */
+export const expireSweep: JobHandler = async (_payload, { db }) => {
+  const due = await db
+    .select({ id: schema.orders.id })
+    .from(schema.orders)
+    .where(
+      and(
+        eq(schema.orders.paymentStatus, "unpaid"),
+        inArray(schema.orders.status, ["pending_payment", "awaiting_eft"]),
+        lte(schema.orders.expiresAt, new Date(Date.now() - 5 * 60_000)),
+      ),
+    )
+    .limit(100);
+  for (const o of due) await db.transaction((tx) => expireOrder(tx, o.id));
+};
+
+/** Ask for a review some days after delivery, unless the order was refunded since. */
+export const reviewRequestJob: JobHandler = async (payload, { db }) => {
+  const { orderId } = orderPayload.parse(payload);
+  const [o] = await db.select().from(schema.orders).where(eq(schema.orders.id, orderId));
+  if (
+    !o ||
+    o.reviewRequestedAt ||
+    o.paymentStatus === "refunded" ||
+    !["delivered", "collected"].includes(o.status)
+  )
+    return;
+  await db.transaction(async (tx) => {
+    await tx
+      .update(schema.orders)
+      .set({ reviewRequestedAt: new Date() })
+      .where(eq(schema.orders.id, orderId));
+    await enqueue(
+      tx,
+      "notify.email",
+      {
+        template: "review_request",
+        orderId,
+        vars: { reviewUrl: `${env().APP_URL}/orders/${o.number}/review?t=${o.accessToken}` },
+      },
+      { dedupeKey: `email:review_request:${orderId}` },
+    );
+  });
+};
+
+export const handlers: Record<string, JobHandler> = {
+  "maintenance.prune_logs": pruneLogs,
+  "notify.email": sendEmailJob,
+  "order.expire": expireOrderJob,
+  "orders.expire_sweep": expireSweep,
+  "reviews.request": reviewRequestJob,
+};
+
+export const schedules: Schedule[] = [
+  { type: "maintenance.prune_logs", everyMinutes: 24 * 60 },
+  { type: "orders.expire_sweep", everyMinutes: 5 },
+];
