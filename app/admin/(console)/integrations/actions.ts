@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db/client";
 import { actorFor, ReauthRequiredError, requireRecentAuth } from "@/server/auth/admin";
+import { isUserError } from "@/server/errors";
 import { getIntegration } from "@/server/integrations/registry";
 import { IntegrationInputError, saveIntegration } from "@/server/integrations/service";
 import { logger } from "@/server/logger";
+import { registerYocoWebhook } from "@/server/payments/yoco";
 
 export type SaveIntegrationResult =
   | { status: "saved"; message: string }
@@ -61,4 +63,25 @@ export async function saveIntegrationAction(key: string, form: FormData): Promis
   revalidatePath("/admin/integrations");
   revalidatePath("/admin");
   return { status: "saved", message: `${def.name} saved.` };
+}
+
+/** Register our webhook endpoint with Yoco and store the signing secret. Needs a recent sign-in. */
+export async function registerYocoWebhookAction(): Promise<SaveIntegrationResult> {
+  let admin: Awaited<ReturnType<typeof requireRecentAuth>>;
+  try {
+    admin = await requireRecentAuth();
+  } catch (err) {
+    if (err instanceof ReauthRequiredError) return { status: "reauth" };
+    throw err;
+  }
+  try {
+    const actor = await actorFor(admin);
+    const url = await getDb().transaction((tx) => registerYocoWebhook(tx, actor));
+    revalidatePath("/admin/integrations");
+    return { status: "saved", message: `Registered ${url} and saved the signing secret.` };
+  } catch (err) {
+    if (isUserError(err)) return { status: "error", message: err.message };
+    logger.error({ err }, "yoco webhook registration failed");
+    return { status: "error", message: "Could not register the webhook. The error has been logged." };
+  }
 }

@@ -52,6 +52,36 @@ The web container listens on `127.0.0.1:3100`. Add a site in the server's existi
 `proxy_pass http://127.0.0.1:3100;` server block) and issue the TLS certificate there.
 If Cloudflare is in front, set SSL to _Full (strict)_.
 
+The proxy must pass the real client address in `X-Real-IP`. BobPay payment notifications are
+accepted only from BobPay's published address, so without this header every BobPay payment is
+rejected. CloudPanel and most nginx templates already do this; check for these lines in the site's
+`location /` block:
+
+```nginx
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+```
+
+If Cloudflare proxies the domain, `$remote_addr` is a Cloudflare address. Either set the BobPay
+notification URL to bypass Cloudflare, or enable nginx's `real_ip` module with Cloudflare's ranges
+and `real_ip_header CF-Connecting-IP;` so `$remote_addr` is the true sender.
+
+### Payment gateways
+
+Keys are entered in **Admin > Integrations**, never in `.env`.
+
+- **Yoco**: save the secret key, then press _Register with Yoco_. That registers
+  `APP_URL/api/webhooks/yoco` and stores the signing secret Yoco returns. `APP_URL` must be https.
+- **BobPay**: save the account code, API token and passphrase. The notification URL
+  (`APP_URL/api/webhooks/bobpay`) is sent with each payment; nothing to register.
+- Before taking real orders, place one low value live order with each gateway, check it turns
+  paid in **Admin > Orders**, then refund it (Yoco from the order page; BobPay by hand from the
+  BobPay dashboard, then record it as a manual refund).
+
+Every notification is stored in **Admin > Logs > Webhooks** before it is processed. A rejected or
+failed one (for example while the signing secret was wrong) can be replayed from there after the
+cause is fixed.
+
 ### Supabase settings
 
 - **Authentication > URL Configuration**: Site URL = `APP_URL`; add `APP_URL/**` to Redirect URLs.

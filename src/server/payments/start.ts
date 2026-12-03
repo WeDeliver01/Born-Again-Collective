@@ -3,6 +3,7 @@ import type { DbOrTx } from "@/db/client";
 import { orderPath } from "@/server/orders/context";
 import type { CreatedOrder } from "@/server/orders/create";
 import { gatewayFor } from "./gateways";
+import "./register";
 
 /**
  * Where to send the customer after the order is created: the gateway's hosted payment page for

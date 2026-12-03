@@ -7,7 +7,7 @@ import { buttonClass } from "@/ui/button";
 import { cn } from "@/ui/cn";
 import { formatDateTime } from "@/ui/format";
 import { Badge, Card, EmptyState, PageHeader } from "@/ui/surface";
-import { retryJobAction } from "./actions";
+import { replayWebhookAction, retryJobAction } from "./actions";
 
 export const metadata: Metadata = { title: "Logs" };
 
@@ -162,7 +162,7 @@ async function load(
         .orderBy(desc(t.id))
         .limit(PAGE);
       return {
-        head: ["Received", "Source", "Event", "Status", "From IP", "Error"],
+        head: ["Received", "Source", "Event", "Status", "From IP", "Detail", ""],
         rows: data.map((r) => [
           formatDateTime(r.receivedAt),
           r.source,
@@ -175,6 +175,14 @@ async function load(
           </Badge>,
           r.sourceIp ?? "",
           r.error ?? "",
+          r.status === "failed" || r.status === "rejected" || r.status === "received" ? (
+            <form key="r" action={replayWebhookAction}>
+              <input type="hidden" name="id" value={r.id} />
+              <button type="submit" className={buttonClass("secondary", "sm")}>
+                Replay
+              </button>
+            </form>
+          ) : null,
         ]),
         lastId: data.at(-1)?.id,
       };

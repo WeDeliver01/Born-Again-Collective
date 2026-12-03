@@ -7,7 +7,7 @@ import type { IntegrationDefinition } from "@/server/integrations/registry";
 import { Button } from "@/ui/button";
 import { Field, Input, Toggle } from "@/ui/form";
 import { Badge, Card } from "@/ui/surface";
-import { saveIntegrationAction } from "./actions";
+import { registerYocoWebhookAction, saveIntegrationAction } from "./actions";
 
 interface ViewProps {
   key: string;
@@ -23,19 +23,37 @@ interface ViewProps {
   updatedAt: string | null;
 }
 
-export function IntegrationCard({ def, view }: { def: IntegrationDefinition; view: ViewProps }) {
+export function IntegrationCard({
+  def,
+  view,
+  webhookUrl,
+}: {
+  def: IntegrationDefinition;
+  view: ViewProps;
+  /** Where this provider should send notifications, shown so the admin can paste it if needed. */
+  webhookUrl?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [reauth, setReauth] = useState<FormData | null>(null);
+  const [reauth, setReauth] = useState<{ kind: "save"; form: FormData } | { kind: "register" } | null>(null);
+
+  function registerWebhook() {
+    setMessage(null);
+    startTransition(async () => {
+      const result = await registerYocoWebhookAction();
+      if (result.status === "reauth") setReauth({ kind: "register" });
+      else setMessage({ tone: result.status === "saved" ? "ok" : "error", text: result.message });
+    });
+  }
 
   function submit(form: FormData) {
     setMessage(null);
     setFieldErrors({});
     startTransition(async () => {
       const result = await saveIntegrationAction(def.key, form);
-      if (result.status === "reauth") setReauth(form);
+      if (result.status === "reauth") setReauth({ kind: "save", form });
       else if (result.status === "saved") {
         setMessage({ tone: "ok", text: result.message });
         for (const f of def.fields.filter((x) => x.secret)) {
@@ -147,15 +165,39 @@ export function IntegrationCard({ def, view }: { def: IntegrationDefinition; vie
               </p>
             ) : null}
           </div>
+          {webhookUrl ? (
+            <div className="space-y-3 rounded-[var(--radius-md)] bg-mist px-4 py-4 text-sm">
+              <p>
+                Notification URL: <code className="font-mono text-[13px] break-all">{webhookUrl}</code>
+              </p>
+              {def.key === "yoco" ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button type="button" variant="secondary" disabled={pending} onClick={registerWebhook}>
+                    Register with Yoco
+                  </Button>
+                  <span className="text-[13px] text-muted">
+                    Saves the secret key first, then this registers the URL and stores the signing secret Yoco
+                    returns.
+                  </span>
+                </div>
+              ) : (
+                <p className="text-[13px] text-muted">
+                  Sent with every payment, so there is nothing to register. Notifications are accepted only
+                  from BobPay's own servers and are confirmed with BobPay before an order is marked paid.
+                </p>
+              )}
+            </div>
+          ) : null}
         </form>
       ) : null}
       <ReauthDialog
         open={reauth !== null}
         onCancel={() => setReauth(null)}
         onConfirmed={() => {
-          const form = reauth;
+          const next = reauth;
           setReauth(null);
-          if (form) submit(form);
+          if (next?.kind === "save") submit(next.form);
+          if (next?.kind === "register") registerWebhook();
         }}
       />
     </Card>

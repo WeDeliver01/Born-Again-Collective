@@ -68,6 +68,14 @@ export const integrations = [
         required: true,
         help: "Used to check the signature on BobPay notifications.",
       },
+      {
+        name: "notifyIps",
+        label: "Notification IP addresses",
+        secret: false,
+        required: false,
+        placeholder: "Leave blank for BobPay's published addresses",
+        help: "Only change this if BobPay tells you their notification servers have moved. Comma separated.",
+      },
     ],
   },
   {

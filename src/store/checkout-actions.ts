@@ -10,6 +10,7 @@ import { logger } from "@/server/logger";
 import { orderPath } from "@/server/orders/context";
 import { addressSchema, type CreatedOrder, createOrderFromCart } from "@/server/orders/create";
 import { startPayment } from "@/server/payments/start";
+import { clientIp } from "@/server/request-ip";
 import { type DeliveryOption, getDeliveryOptions } from "@/server/shipping/options";
 import { runStore, type StoreState } from "./action";
 
@@ -71,7 +72,7 @@ export async function placeOrderAction(_: StoreState, form: FormData): Promise<S
   const cartId = await readCartId();
   if (!cartId) return { ok: false, message: "Your bag has expired. Please add your items again." };
   const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+  const ip = clientIp(h);
   const delivery = field(form, "deliveryType");
   const address =
     delivery === "pickup"

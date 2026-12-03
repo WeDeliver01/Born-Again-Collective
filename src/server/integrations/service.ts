@@ -190,11 +190,24 @@ export async function getIntegrationCredentials(
   key: IntegrationKey,
   keyring: Keyring = appKeyring(),
 ): Promise<IntegrationCredentials | null> {
+  const creds = await getStoredCredentials(db, key, keyring);
+  return creds?.enabled ? creds : null;
+}
+
+/**
+ * Stored credentials whether or not the integration is switched on. Webhook verification uses
+ * this: switching a gateway off must not lose the notification for a payment already made.
+ */
+export async function getStoredCredentials(
+  db: DbOrTx,
+  key: IntegrationKey,
+  keyring: Keyring = appKeyring(),
+): Promise<IntegrationCredentials | null> {
   const [row] = await db
     .select()
     .from(schema.integrationConfigs)
     .where(eq(schema.integrationConfigs.integration, key));
-  if (!row?.enabled) return null;
+  if (!row) return null;
   const secrets: Record<string, string> = row.secretsCiphertext
     ? JSON.parse(open(keyring, row.secretsCiphertext, `integration:${key}`))
     : {};

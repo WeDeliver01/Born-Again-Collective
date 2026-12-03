@@ -1,7 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { type ActionState, runAdmin, str } from "@/admin/action";
+import { type ActionState, bool, runAdmin, str } from "@/admin/action";
+import { getDb } from "@/db/client";
+import { actorFor, requireAdmin } from "@/server/auth/admin";
+import { isUserError } from "@/server/errors";
+import { logger } from "@/server/logger";
+import "@/server/payments/register";
 import { ORDER_STATUSES, type OrderStatus } from "@/db/schema/commerce";
 import { enqueue } from "@/server/jobs/queue";
 import {
@@ -11,6 +16,7 @@ import {
   OrderError,
   setOrderStatus,
 } from "@/server/orders/lifecycle";
+import { confirmPendingRefund, refundOrder } from "@/server/payments/refunds";
 import { randsToCents } from "@/server/settings/fields";
 
 const done = (id: string) => {
@@ -92,5 +98,61 @@ export async function resendEmailAction(
     await enqueue(tx, "notify.email", { template, orderId });
     done(orderId);
     return "Email queued";
+  });
+}
+
+/** Refund all or part of a paid order. Runs its own transactions around the gateway call. */
+export async function refundAction(orderId: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const actor = await actorFor(admin);
+  const amountCents = randsToCents(str(form, "amount"));
+  const lines: { lineId: string; quantity: number }[] = [];
+  for (const [key, value] of form.entries()) {
+    if (!key.startsWith("line:")) continue;
+    const q = Number(value);
+    if (Number.isInteger(q) && q > 0) lines.push({ lineId: key.slice(5), quantity: q });
+  }
+  try {
+    const r = await refundOrder(getDb(), actor, orderId, {
+      amountCents: Number.isNaN(amountCents) ? 0 : amountCents,
+      reason: str(form, "reason"),
+      method: str(form, "method") === "gateway" ? "gateway" : "manual",
+      manualReference: str(form, "manualReference"),
+      restock: bool(form, "restock"),
+      notify: bool(form, "notify"),
+      lines,
+    });
+    done(orderId);
+    revalidatePath("/admin/transactions");
+    if (r.status === "failed")
+      return {
+        ok: false,
+        message: `${r.error ?? "The gateway refused the refund."} Nothing was refunded. You can send the money by hand and record a manual refund.`,
+        at: Date.now(),
+      };
+    return {
+      ok: true,
+      message:
+        r.status === "pending" ? "Refund sent. Waiting for the gateway to confirm." : "Refund recorded.",
+      at: Date.now(),
+    };
+  } catch (err) {
+    if (isUserError(err))
+      return { ok: false, message: err.message, fieldErrors: err.fieldErrors, at: Date.now() };
+    logger.error({ err, orderId }, "refund failed");
+    return { ok: false, message: "Something went wrong. The error has been logged.", at: Date.now() };
+  }
+}
+
+export async function confirmRefundAction(
+  orderId: string,
+  refundId: string,
+  _: ActionState,
+  _form: FormData,
+): Promise<ActionState> {
+  return runAdmin(async ({ tx, actor }) => {
+    await confirmPendingRefund(tx, actor, refundId);
+    done(orderId);
+    return "Refund marked as completed";
   });
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getDb } from "@/db/client";
 import { integrations } from "@/server/integrations/registry";
 import { getIntegrationView } from "@/server/integrations/service";
+import { webhookUrl } from "@/server/payments/webhooks";
 import { PageHeader } from "@/ui/surface";
 import { IntegrationCard } from "./integration-card";
 
@@ -36,6 +37,7 @@ export default async function IntegrationsPage() {
                     <IntegrationCard
                       key={def.key}
                       def={def}
+                      webhookUrl={def.category === "payments" ? webhookUrl(def.key) : undefined}
                       view={{
                         ...view,
                         updatedAt: view.updatedAt?.toISOString() ?? null,

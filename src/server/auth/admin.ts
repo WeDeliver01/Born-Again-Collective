@@ -1,3 +1,4 @@
+import { clientIp } from "@/server/request-ip";
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
@@ -78,7 +79,5 @@ export async function requireRecentAuth(): Promise<AdminSession> {
 /** The admin as an audit actor, with IP and user agent from the request. */
 export async function actorFor(admin: AdminSession): Promise<Actor> {
   const h = await headers();
-  const ip =
-    h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip");
-  return { id: admin.userId, email: admin.email, ip: ip || null, userAgent: h.get("user-agent") };
+  return { id: admin.userId, email: admin.email, ip: clientIp(h), userAgent: h.get("user-agent") };
 }
