@@ -1,0 +1,41 @@
+# Production on the VPS. Supabase is hosted; this runs the web app and the background worker.
+# Usage: ./scripts/deploy.sh (see docs/RUNBOOK.md)
+name: born-again-collective
+
+x-app: &app
+  image: born-again-collective:latest
+  env_file: .env
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  web:
+    <<: *app
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
+    # Bound to localhost only: the VPS's existing reverse proxy (nginx/CloudPanel/Caddy) serves the
+    # domain with TLS and forwards to this port.
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3100}:3000"
+
+  worker:
+    <<: *app
+    command: ["node", "dist/worker/index.mjs"]
+    healthcheck:
+      disable: true
+    depends_on:
+      web:
+        condition: service_started
+
+  migrate:
+    <<: *app
+    command: ["node", "dist/scripts/migrate.mjs"]
+    restart: "no"
+    healthcheck:
+      disable: true
+    profiles: ["tools"]

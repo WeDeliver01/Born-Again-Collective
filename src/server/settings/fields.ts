@@ -1,0 +1,219 @@
+import { PROVINCES, type SettingKey } from "./registry";
+
+/**
+ * How each setting is edited in the admin. Kept next to the registry so a new rule needs both a
+ * schema and a form, and the form builder stays a small, predictable thing rather than a
+ * general Zod-to-UI generator.
+ */
+export type SettingField =
+  | {
+      path: string;
+      label: string;
+      type: "text" | "email" | "tel" | "textarea";
+      help?: string;
+      maxLength?: number;
+    }
+  | { path: string; label: string; type: "integer"; help?: string; suffix?: string; min?: number }
+  | { path: string; label: string; type: "number"; help?: string; suffix?: string }
+  | { path: string; label: string; type: "money"; help?: string; optional?: boolean }
+  | { path: string; label: string; type: "boolean"; help?: string }
+  | {
+      path: string;
+      label: string;
+      type: "select";
+      options: readonly string[];
+      help?: string;
+      allowEmpty?: boolean;
+    }
+  | {
+      path: string;
+      label: string;
+      type: "multiselect";
+      options: readonly { value: string; label: string }[];
+      help?: string;
+    }
+  | { path: string; label: string; type: "integerList"; help?: string; suffix?: string };
+
+export const settingFields: Record<SettingKey, SettingField[]> = {
+  "store.profile": [
+    { path: "name", label: "Store name", type: "text", maxLength: 80 },
+    { path: "tagline", label: "Tagline", type: "text", maxLength: 140 },
+    { path: "supportEmail", label: "Support email", type: "email" },
+    { path: "supportPhone", label: "Support phone", type: "tel" },
+    {
+      path: "whatsappNumber",
+      label: "WhatsApp number",
+      type: "tel",
+      help: "International format, for example +27821234567.",
+    },
+    { path: "addressLine1", label: "Address line 1", type: "text" },
+    { path: "addressLine2", label: "Address line 2", type: "text" },
+    { path: "city", label: "City", type: "text" },
+    { path: "province", label: "Province", type: "select", options: PROVINCES, allowEmpty: true },
+    { path: "postalCode", label: "Postal code", type: "text" },
+  ],
+  "store.eft_bank_details": [
+    { path: "accountHolder", label: "Account holder", type: "text" },
+    { path: "bank", label: "Bank", type: "text" },
+    { path: "accountNumber", label: "Account number", type: "text" },
+    { path: "branchCode", label: "Branch code", type: "text" },
+    { path: "accountType", label: "Account type", type: "text" },
+  ],
+  "orders.payment_window": [
+    {
+      path: "cardMinutes",
+      label: "Card payments (Yoco, BobPay)",
+      type: "integer",
+      suffix: "minutes",
+      min: 5,
+    },
+    { path: "eftHours", label: "Manual EFT", type: "integer", suffix: "hours", min: 1 },
+  ],
+  "orders.numbering": [{ path: "prefix", label: "Prefix", type: "text", maxLength: 6 }],
+  "orders.limits": [
+    { path: "minimumOrderCents", label: "Minimum order value", type: "money", help: "R0 means no minimum." },
+    { path: "maxQuantityPerLine", label: "Most of one item per order", type: "integer", min: 1 },
+  ],
+  "inventory.defaults": [
+    { path: "lowStockThreshold", label: "Low-stock threshold", type: "integer", suffix: "units", min: 0 },
+  ],
+  "shipping.free_threshold": [
+    { path: "enabled", label: "Offer free shipping", type: "boolean" },
+    { path: "thresholdCents", label: "When subtotal reaches", type: "money" },
+    {
+      path: "methods",
+      label: "Applies to",
+      type: "multiselect",
+      options: [
+        { value: "courier_guy", label: "The Courier Guy" },
+        { value: "pudo", label: "Pudo lockers" },
+      ],
+    },
+  ],
+  "shipping.fallback_rates": [
+    { path: "courierGuyDefaultCents", label: "The Courier Guy (default)", type: "money" },
+    ...PROVINCES.map((p) => ({
+      path: `courierGuyByProvince.${p}`,
+      label: `The Courier Guy to ${p}`,
+      type: "money" as const,
+      optional: true,
+      help: "Leave blank to use the default.",
+    })),
+    { path: "pudoCents", label: "Pudo locker", type: "money" },
+  ],
+  "shipping.pickup": [
+    { path: "enabled", label: "Offer studio pickup", type: "boolean" },
+    { path: "address", label: "Pickup address", type: "textarea" },
+    { path: "hours", label: "Collection hours", type: "textarea" },
+  ],
+  "gifting.message": [
+    { path: "maxLength", label: "Message length", type: "integer", suffix: "characters", min: 20 },
+  ],
+  "returns.policy": [
+    { path: "windowDays", label: "Returns window", type: "integer", suffix: "days", min: 0 },
+  ],
+  "recovery.abandoned_cart": [
+    { path: "enabled", label: "Send reminders", type: "boolean" },
+    {
+      path: "emailDelaysMinutes",
+      label: "Email reminders after",
+      type: "integerList",
+      suffix: "minutes",
+      help: "Up to three, comma separated. 60, 1440 means after 1 hour and after 24 hours.",
+    },
+    { path: "whatsappEnabled", label: "Send a WhatsApp reminder", type: "boolean" },
+    {
+      path: "whatsappDelayMinutes",
+      label: "WhatsApp reminder after",
+      type: "integer",
+      suffix: "minutes",
+      min: 15,
+    },
+  ],
+  "reviews.request": [
+    { path: "enabled", label: "Ask for reviews", type: "boolean" },
+    { path: "delayDays", label: "Days after delivery", type: "integer", suffix: "days", min: 1 },
+  ],
+  "tax.vat": [
+    { path: "enabled", label: "VAT registered", type: "boolean" },
+    { path: "ratePercent", label: "VAT rate", type: "number", suffix: "%" },
+    { path: "vatNumber", label: "VAT number", type: "text" },
+  ],
+  "logs.retention": [
+    { path: "auditDays", label: "Audit log", type: "integer", suffix: "days", min: 365 },
+    { path: "apiCallDays", label: "Provider API calls", type: "integer", suffix: "days", min: 7 },
+    { path: "webhookDays", label: "Webhooks", type: "integer", suffix: "days", min: 30 },
+    { path: "notificationDays", label: "Emails and WhatsApp", type: "integer", suffix: "days", min: 30 },
+    { path: "completedJobDays", label: "Completed jobs", type: "integer", suffix: "days", min: 1 },
+  ],
+};
+
+/** Read one value at a dotted path. */
+export function getPath(obj: unknown, path: string): unknown {
+  return path
+    .split(".")
+    .reduce<unknown>(
+      (o, k) => (o && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined),
+      obj,
+    );
+}
+
+function setPath(obj: Record<string, unknown>, path: string, value: unknown) {
+  const keys = path.split(".");
+  let cur = obj;
+  for (const k of keys.slice(0, -1)) {
+    cur[k] = (cur[k] as Record<string, unknown>) ?? {};
+    cur = cur[k] as Record<string, unknown>;
+  }
+  cur[keys[keys.length - 1]!] = value;
+}
+
+/** Rands as typed ("R 1 250,50", "1250.5") to cents. Returns NaN when unreadable. */
+export function randsToCents(input: string): number {
+  const cleaned = input.replace(/[R\s]/gi, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return Number.NaN;
+  const [whole, frac = ""] = cleaned.split(".");
+  return Number(whole) * 100 + Number(frac.padEnd(2, "0"));
+}
+
+export function centsToRands(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+/**
+ * Turn submitted form fields into the value object for a setting. Types are coerced here;
+ * validation (ranges, formats) is left to the setting's schema so there is one source of truth.
+ */
+export function formToSettingValue(
+  fields: SettingField[],
+  form: FormData,
+  prefix = "",
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const f of fields) {
+    const name = prefix + f.path;
+    const raw = String(form.get(name) ?? "").trim();
+    switch (f.type) {
+      case "boolean":
+        setPath(out, f.path, form.get(name) === "on");
+        break;
+      case "integer":
+      case "number":
+        setPath(out, f.path, raw === "" ? Number.NaN : Number(raw));
+        break;
+      case "money":
+        if (raw === "" && f.optional) break;
+        setPath(out, f.path, randsToCents(raw));
+        break;
+      case "multiselect":
+        setPath(out, f.path, form.getAll(name).map(String));
+        break;
+      case "integerList":
+        setPath(out, f.path, raw === "" ? [] : raw.split(",").map((s) => Number(s.trim())));
+        break;
+      default:
+        setPath(out, f.path, raw);
+    }
+  }
+  return out;
+}

@@ -1,0 +1,234 @@
+import { z } from "zod";
+
+/**
+ * Every business rule and store setting, in one place. Each entry has a Zod schema, a default and
+ * an explanation shown in the admin. Adding a rule means adding it here; the admin form, the
+ * validation and the default all follow from this definition.
+ */
+
+const cents = z.number().int().min(0);
+const province = z.enum([
+  "Eastern Cape",
+  "Free State",
+  "Gauteng",
+  "KwaZulu-Natal",
+  "Limpopo",
+  "Mpumalanga",
+  "North West",
+  "Northern Cape",
+  "Western Cape",
+]);
+export const PROVINCES = province.options;
+
+export const settingDefinitions = {
+  "store.profile": {
+    group: "Store",
+    label: "Store profile",
+    description: "Name, contact details and address shown on the site, invoices and emails.",
+    schema: z.object({
+      name: z.string().min(1).max(80),
+      tagline: z.string().max(140),
+      supportEmail: z.union([z.email(), z.literal("")]),
+      supportPhone: z.string().max(30),
+      whatsappNumber: z.string().max(30),
+      addressLine1: z.string().max(120),
+      addressLine2: z.string().max(120),
+      city: z.string().max(80),
+      province: z.union([province, z.literal("")]),
+      postalCode: z.string().max(10),
+    }),
+    default: {
+      name: "Born Again Collective",
+      tagline: "",
+      supportEmail: "",
+      supportPhone: "",
+      whatsappNumber: "",
+      addressLine1: "",
+      addressLine2: "",
+      city: "",
+      province: "" as const,
+      postalCode: "",
+    },
+  },
+  "store.eft_bank_details": {
+    group: "Payments",
+    label: "EFT bank details",
+    description: "Shown to customers who choose manual EFT, with their order number as the reference.",
+    /** Changing where customers send money asks for the password again. */
+    sensitive: true,
+    schema: z.object({
+      accountHolder: z.string().max(120),
+      bank: z.string().max(80),
+      accountNumber: z.string().max(30),
+      branchCode: z.string().max(12),
+      accountType: z.string().max(40),
+    }),
+    default: { accountHolder: "", bank: "", accountNumber: "", branchCode: "", accountType: "" },
+  },
+  "orders.payment_window": {
+    group: "Orders",
+    label: "Unpaid order windows",
+    description:
+      "How long an unpaid order holds its stock before it is cancelled. Card payments are usually confirmed within minutes; EFT takes longer to clear.",
+    schema: z.object({
+      cardMinutes: z
+        .number()
+        .int()
+        .min(5)
+        .max(24 * 60),
+      eftHours: z
+        .number()
+        .int()
+        .min(1)
+        .max(14 * 24),
+    }),
+    default: { cardMinutes: 30, eftHours: 48 },
+  },
+  "orders.numbering": {
+    group: "Orders",
+    label: "Order numbers",
+    description: "Prefix for order numbers, for example ORD-261203-0001.",
+    schema: z.object({ prefix: z.string().regex(/^[A-Z]{2,6}$/, "2 to 6 capital letters") }),
+    default: { prefix: "ORD" },
+  },
+  "orders.limits": {
+    group: "Orders",
+    label: "Order limits",
+    description: "Minimum order value (0 for none) and the most of one item a single order may contain.",
+    schema: z.object({ minimumOrderCents: cents, maxQuantityPerLine: z.number().int().min(1).max(10_000) }),
+    default: { minimumOrderCents: 0, maxQuantityPerLine: 100 },
+  },
+  "inventory.defaults": {
+    group: "Inventory",
+    label: "Stock alerts",
+    description: "Default low-stock threshold for new variants. Each variant can override it.",
+    schema: z.object({ lowStockThreshold: z.number().int().min(0).max(10_000) }),
+    default: { lowStockThreshold: 5 },
+  },
+  "shipping.free_threshold": {
+    group: "Shipping",
+    label: "Free-shipping threshold",
+    description: "Free delivery when the order subtotal after discounts reaches this amount.",
+    schema: z.object({
+      enabled: z.boolean(),
+      thresholdCents: cents,
+      methods: z.array(z.enum(["courier_guy", "pudo"])).min(1),
+    }),
+    default: { enabled: false, thresholdCents: 100_000, methods: ["courier_guy", "pudo"] },
+  },
+  "shipping.fallback_rates": {
+    group: "Shipping",
+    label: "Courier fallback rates",
+    description:
+      "Flat rates used at checkout when a courier's rate API does not answer in time, so a sale is never lost.",
+    schema: z.object({
+      courierGuyDefaultCents: cents,
+      courierGuyByProvince: z.partialRecord(province, cents),
+      pudoCents: cents,
+    }),
+    default: { courierGuyDefaultCents: 12_000, courierGuyByProvince: {}, pudoCents: 6_500 },
+  },
+  "shipping.pickup": {
+    group: "Shipping",
+    label: "Studio pickup",
+    description: "Offer free collection from your address, with the hours customers can collect.",
+    schema: z.object({ enabled: z.boolean(), address: z.string().max(240), hours: z.string().max(240) }),
+    default: { enabled: false, address: "", hours: "" },
+  },
+  "gifting.message": {
+    group: "Gifting",
+    label: "Gift message card",
+    description: "Maximum length of the message printed on the gift card.",
+    schema: z.object({ maxLength: z.number().int().min(20).max(1_000) }),
+    default: { maxLength: 250 },
+  },
+  "returns.policy": {
+    group: "Returns",
+    label: "Returns window",
+    description:
+      "Days after delivery that standard items can be returned. Customised items (baptism shirts) are never returnable unless faulty.",
+    schema: z.object({ windowDays: z.number().int().min(0).max(365) }),
+    default: { windowDays: 30 },
+  },
+  "recovery.abandoned_cart": {
+    group: "Marketing",
+    label: "Abandoned cart reminders",
+    description:
+      "Reminders sent to customers who entered contact details but did not pay. WhatsApp is only sent to customers who opted in.",
+    schema: z.object({
+      enabled: z.boolean(),
+      emailDelaysMinutes: z
+        .array(
+          z
+            .number()
+            .int()
+            .min(15)
+            .max(7 * 24 * 60),
+        )
+        .max(3),
+      whatsappEnabled: z.boolean(),
+      whatsappDelayMinutes: z
+        .number()
+        .int()
+        .min(15)
+        .max(7 * 24 * 60),
+    }),
+    default: {
+      enabled: true,
+      emailDelaysMinutes: [60, 1_440],
+      whatsappEnabled: true,
+      whatsappDelayMinutes: 60,
+    },
+  },
+  "reviews.request": {
+    group: "Marketing",
+    label: "Review requests",
+    description: "Days after delivery to email the customer asking for a review.",
+    schema: z.object({ enabled: z.boolean(), delayDays: z.number().int().min(1).max(60) }),
+    default: { enabled: true, delayDays: 7 },
+  },
+  "tax.vat": {
+    group: "Tax",
+    label: "VAT",
+    description:
+      "Switch on once VAT registered. Prices are VAT-inclusive; invoices then show the VAT amount.",
+    schema: z.object({
+      enabled: z.boolean(),
+      ratePercent: z.number().min(0).max(100),
+      vatNumber: z.string().max(20),
+    }),
+    default: { enabled: false, ratePercent: 15, vatNumber: "" },
+  },
+  "logs.retention": {
+    group: "System",
+    label: "Log retention",
+    description: "How long logs are kept before the nightly clean-up removes them.",
+    schema: z.object({
+      auditDays: z.number().int().min(365).max(3_650),
+      apiCallDays: z.number().int().min(7).max(730),
+      webhookDays: z.number().int().min(30).max(730),
+      notificationDays: z.number().int().min(30).max(730),
+      completedJobDays: z.number().int().min(1).max(365),
+    }),
+    default: {
+      auditDays: 730,
+      apiCallDays: 90,
+      webhookDays: 180,
+      notificationDays: 180,
+      completedJobDays: 14,
+    },
+  },
+} as const;
+
+export type SettingKey = keyof typeof settingDefinitions;
+export type SettingValue<K extends SettingKey> = z.infer<(typeof settingDefinitions)[K]["schema"]>;
+
+export const SETTING_KEYS = Object.keys(settingDefinitions) as SettingKey[];
+
+export function isSensitiveSetting(key: SettingKey): boolean {
+  return "sensitive" in settingDefinitions[key] && settingDefinitions[key].sensitive === true;
+}
+
+export function isSettingKey(key: string): key is SettingKey {
+  return Object.hasOwn(settingDefinitions, key);
+}
