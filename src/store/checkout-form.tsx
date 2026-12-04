@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type ReactNode, useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Address } from "@/db/schema/commerce";
 import { cn } from "@/ui/cn";
 import { formatMoney } from "@/ui/format";
 import { idleStore } from "./action-state";
@@ -37,10 +38,13 @@ export interface CheckoutProps {
     address: Record<string, string> | null;
   };
   summary: ReactNode;
+  /** Set when a customer is signed in: their email is fixed to the account. */
+  signedInEmail?: string;
+  savedAddresses?: { id: string; address: Address }[];
 }
 
 const inputCls =
-  "h-12 w-full rounded-[var(--radius-md)] border border-line bg-paper px-3.5 text-[15px] placeholder:text-muted/70 focus:border-ink focus:outline-none aria-[invalid=true]:border-danger";
+  "h-12 w-full rounded-[var(--radius-md)] border border-line bg-paper px-3.5 text-[15px] placeholder:text-muted/70 focus:border-ink focus:outline-none aria-[invalid=true]:border-danger read-only:bg-mist read-only:text-ink-soft";
 
 function F({
   label,
@@ -191,10 +195,22 @@ export function CheckoutForm(p: CheckoutProps) {
             autoComplete="email"
             required
             value={contact.email}
+            readOnly={Boolean(p.signedInEmail)}
             onChange={(e) => setContact({ ...contact, email: e.target.value })}
             onBlur={saveContact}
             error={errors.email}
           />
+          {p.signedInEmail ? (
+            <p className="-mt-2 text-[13px] text-muted">Signed in. This order is saved to your account.</p>
+          ) : (
+            <p className="-mt-2 text-[13px] text-muted">
+              Have an account?{" "}
+              <Link href="/account/login?next=/checkout" className="underline">
+                Sign in
+              </Link>{" "}
+              for your saved addresses, or check out as a guest.
+            </p>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <F
               label="First name"
@@ -310,6 +326,43 @@ export function CheckoutForm(p: CheckoutProps) {
                     used for the courier's records and your invoice.
                   </p>
                 </div>
+              ) : null}
+              {p.savedAddresses && p.savedAddresses.length > 1 ? (
+                <label className="block sm:col-span-2">
+                  <span className="mb-1.5 block text-[13px] text-ink-soft">Saved addresses</span>
+                  <select
+                    className={inputCls}
+                    defaultValue=""
+                    onChange={(e) => {
+                      const a = p.savedAddresses?.find((x) => x.id === e.target.value)?.address;
+                      if (!a) return;
+                      setAddr({
+                        line1: a.line1,
+                        line2: a.line2 ?? "",
+                        suburb: a.suburb ?? "",
+                        city: a.city,
+                        province: a.province,
+                        postalCode: a.postalCode,
+                        company: a.company ?? "",
+                      });
+                      setContact({
+                        ...contact,
+                        firstName: a.firstName,
+                        lastName: a.lastName,
+                        phone: a.phone,
+                      });
+                    }}
+                  >
+                    <option value="" disabled>
+                      Choose a saved address
+                    </option>
+                    {p.savedAddresses.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.address.line1}, {x.address.city}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               ) : null}
               <F
                 label="Street address"

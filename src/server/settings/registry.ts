@@ -146,6 +146,16 @@ export const settingDefinitions = {
     }),
     default: { enabled: false, finderUrl: "https://www.pudo.co.za" },
   },
+  "accounts.signin": {
+    group: "Customers",
+    label: "Customer sign-in",
+    description:
+      "Customers can always check out as a guest. With an account they see their orders, saved addresses and wishlist. They sign in with a link or code sent to their email. Google sign-in needs the Google provider switched on in Supabase first (Authentication, Sign In / Providers).",
+    schema: z.object({
+      googleEnabled: z.boolean(),
+    }),
+    default: { googleEnabled: false },
+  },
   "shipping.booking": {
     group: "Shipping",
     label: "Courier bookings",

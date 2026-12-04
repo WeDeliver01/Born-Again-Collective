@@ -85,8 +85,39 @@ cause is fixed.
 ### Supabase settings
 
 - **Authentication > URL Configuration**: Site URL = `APP_URL`; add `APP_URL/**` to Redirect URLs.
-- **Authentication > Sign In / Providers**: Email on. Google on when customer accounts arrive (phase 5).
+- **Authentication > Sign In / Providers**: Email on. Turn off _Allow new users to sign up_ only
+  if you want accounts by invitation; customers need it on.
 - **Authentication > Multi-Factor**: TOTP enabled.
+- **Authentication > Emails > Magic Link**: customers sign in with a link or a code from this
+  email. Replace the body so it carries both, and so the link works on any device:
+
+```html
+<h2>Sign in to Born Again Collective</h2>
+<p><a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email&next=/account">Sign in</a></p>
+<p>Or enter this code: <strong>{{ .Token }}</strong></p>
+<p>If you did not ask for this, ignore this email.</p>
+```
+
+Use the same body for _Confirm signup_ with `type=signup` in the link.
+
+- **Authentication > SMTP Settings**: set up your own SMTP sender. The built-in sender only
+  delivers to team members and a few emails an hour.
+- **Google sign-in** (optional): create an OAuth client in Google Cloud (Web application, redirect
+  URI `https://YOUR-PROJECT.supabase.co/auth/v1/callback`), paste the client id and secret in
+  Supabase under _Sign In / Providers > Google_, then switch on _Show Sign in with Google_ in
+  **Admin > Business rules > Customers**.
+
+### Customer data (POPIA)
+
+- **Admin > Customers > a customer > Privacy** downloads everything held about them (an access
+  request) and erases their personal details. Erasing needs your password again and is refused
+  while one of their orders is still in progress. Order numbers, items and amounts stay for the
+  accounting records the tax law requires; names, contact details, addresses, wishlist, message
+  recipients and review names are removed.
+- Customers can download their own data and delete their account from **Account > Your details**.
+- Erasing also deletes their Supabase sign-in through the database connection. If that is not
+  allowed, **Admin > Logs** shows a warning: delete the user by hand in Supabase, Authentication,
+  Users.
 
 ### Create the admin account
 

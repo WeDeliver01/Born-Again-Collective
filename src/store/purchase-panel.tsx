@@ -2,7 +2,7 @@
 
 import { Minus, Plus } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useMemo, useState } from "react";
+import { type ReactNode, useActionState, useMemo, useState } from "react";
 import { cn } from "@/ui/cn";
 import { formatMoney } from "@/ui/format";
 import { type MediaRef, mediaSrc, mediaSrcSet } from "@/ui/media";
@@ -43,6 +43,8 @@ export interface PanelProps {
   giftMessageMax: number;
   maxQuantity: number;
   hasSizeGuide: boolean;
+  /** Save-for-later control, rendered beside the add to bag button. */
+  wishlist?: ReactNode;
 }
 
 function Stepper({
@@ -401,6 +403,7 @@ export function PurchasePanel(p: PanelProps) {
             >
               {pending ? "Adding…" : soldOut ? "Sold out" : `Add to bag · ${formatMoney(total)}`}
             </button>
+            {p.wishlist}
           </div>
           {needsBaptism && !soldOut ? (
             <p className="text-[13px] text-muted">Choose a quote and enter the date to continue.</p>

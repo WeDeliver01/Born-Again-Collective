@@ -74,12 +74,13 @@ codebase, not copied as-is, and each one gets its own tests here.
 ```
 app/
   (store)/            home, collections, product, cart, checkout, pages, search
-  (account)/          orders, tracking, addresses, wishlist
+    account/          sign-in, orders, addresses, wishlist, your details, data download
+  auth/callback       sign-in links and Google return here; links the customer, merges the bag
   admin/              super admin (see section 6)
   api/
     webhooks/yoco     verified payment notifications
     webhooks/bobpay
-    webhooks/courier  tracking updates
+    webhooks/shiplogic tracking updates
     health
 src/
   domain/             pure business logic: pricing, promotions, stock, order state machine

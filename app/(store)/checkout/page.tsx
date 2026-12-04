@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
+import type { Address } from "@/db/schema/commerce";
 import { readCartId } from "@/server/cart/cookie";
 import { loadCart } from "@/server/cart/service";
+import { listAddresses } from "@/server/customers/service";
+import { getCustomer } from "@/server/customers/session";
 import { availablePaymentMethods, PAYMENT_LABELS } from "@/server/payments/methods";
 import { PROVINCES } from "@/server/settings/registry";
 import { getSetting } from "@/server/settings/service";
@@ -20,6 +23,18 @@ const PAYMENT_DETAIL: Record<string, string> = {
   eft: "Pay into our bank account. We hold your items while you pay.",
 };
 
+function addressFields(a: Address): Record<string, string> {
+  return {
+    line1: a.line1,
+    line2: a.line2 ?? "",
+    suburb: a.suburb ?? "",
+    city: a.city,
+    province: a.province,
+    postalCode: a.postalCode,
+    company: a.company ?? "",
+  };
+}
+
 export default async function CheckoutPage() {
   const id = await readCartId();
   const db = getDb();
@@ -32,6 +47,9 @@ export default async function CheckoutPage() {
     getSetting(db, "tax.vat"),
     getSetting(db, "orders.payment_window"),
   ]);
+  const customer = await getCustomer();
+  const saved = customer ? await listAddresses(db, customer.id) : [];
+  const def = saved[0]?.address;
   const top = cart.lines.filter((l) => !l.parentId);
   const summary = (
     <ul className="space-y-4">
@@ -84,13 +102,15 @@ export default async function CheckoutPage() {
         subtotalCents={cart.totals.subtotalCents}
         discountCents={cart.totals.discountCents}
         vatRatePercent={vat.enabled ? vat.ratePercent : null}
+        signedInEmail={customer?.email}
+        savedAddresses={saved.map((a) => ({ id: a.id, address: a.address }))}
         initial={{
-          email: cart.email,
-          firstName: cart.firstName,
-          lastName: "",
-          phone: cart.phone,
-          whatsappOptIn: cart.whatsappOptIn,
-          address: null,
+          email: customer?.email ?? cart.email,
+          firstName: customer?.firstName || def?.firstName || cart.firstName,
+          lastName: customer?.lastName || def?.lastName || "",
+          phone: customer?.phone || def?.phone || cart.phone,
+          whatsappOptIn: customer?.whatsappOptIn ?? cart.whatsappOptIn,
+          address: def ? addressFields(def) : null,
         }}
         summary={summary}
       />

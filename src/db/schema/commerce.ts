@@ -95,6 +95,28 @@ export const wishlistItems = pgTable(
   (t) => [primaryKey({ columns: [t.customerId, t.productId] })],
 ).enableRLS();
 
+/**
+ * Consent history for POPIA: every time a customer gives or withdraws consent, with where it
+ * happened. The customer row holds the current state; this holds the proof.
+ */
+export const CONSENT_KINDS = ["terms", "whatsapp"] as const;
+export const consents = pgTable(
+  "consents",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: CONSENT_KINDS }).notNull(),
+    granted: boolean("granted").notNull(),
+    /** checkout, account, admin */
+    source: text("source").notNull(),
+    ip: inet("ip"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("consents_customer_idx").on(t.customerId, t.createdAt)],
+).enableRLS();
+
 export const carts = pgTable(
   "carts",
   {

@@ -115,6 +115,7 @@ export const settingFields: Record<SettingKey, SettingField[]> = {
       help: "Shown at checkout so customers can look up their nearest locker.",
     },
   ],
+  "accounts.signin": [{ path: "googleEnabled", label: "Show Sign in with Google", type: "boolean" }],
   "shipping.booking": [
     {
       path: "defaultServiceCode",

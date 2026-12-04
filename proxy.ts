@@ -2,8 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
 /**
- * Keeps the Supabase session fresh on admin and account pages, and sends signed-out visitors to the
- * sign-in page. The real access check (staff table, 2FA) happens on the server in requireAdmin:
+ * Keeps the Supabase session fresh on admin, account, checkout and product pages, and sends
+ * signed-out visitors to the right sign-in page. The real access check (staff table, 2FA) happens on the server in requireAdmin:
  * this only saves a round trip.
  */
 export async function proxy(request: NextRequest) {
@@ -31,9 +31,16 @@ export async function proxy(request: NextRequest) {
     url.search = "";
     return NextResponse.redirect(url);
   }
+  const isAccountPage = path === "/account" || (path.startsWith("/account/") && path !== "/account/login");
+  if (isAccountPage && !data?.claims) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/account/login";
+    url.search = `?next=${encodeURIComponent(path)}`;
+    return NextResponse.redirect(url);
+  }
   return response;
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/account/:path*"],
+  matcher: ["/admin/:path*", "/account", "/account/:path*", "/checkout", "/products/:path*"],
 };

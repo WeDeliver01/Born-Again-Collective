@@ -5,6 +5,7 @@ import { type DbOrTx, schema } from "@/db/client";
 import { type Address, PAYMENT_METHODS, type PaymentMethod } from "@/db/schema/commerce";
 import { computeTotals } from "@/server/cart/pricing";
 import { CartError, loadCart } from "@/server/cart/service";
+import { recordConsent } from "@/server/customers/consents";
 import { enqueue } from "@/server/jobs/queue";
 import { availablePaymentMethods } from "@/server/payments/methods";
 import { PROVINCES } from "@/server/settings/registry";
@@ -63,7 +64,11 @@ function fieldErrors(err: z.ZodError) {
   return Object.fromEntries(err.issues.map((i) => [i.path.join("."), i.message]));
 }
 
-/** Find or create the customer record for an email, keeping the latest contact details. */
+/**
+ * Find or create the customer record for an order, keep the latest contact details and record the
+ * consents given at checkout. A guest checkout using the email of someone with an account does not
+ * change that account's details: only the account holder can.
+ */
 export async function upsertCustomer(
   db: DbOrTx,
   c: {
@@ -73,36 +78,64 @@ export async function upsertCustomer(
     phone: string;
     whatsappOptIn: boolean;
     userId?: string | null;
+    customerId?: string | null;
+    ip?: string | null;
   },
 ): Promise<string> {
   const now = new Date();
-  const [row] = await db
-    .insert(T.customers)
-    .values({
-      email: c.email,
-      firstName: c.firstName,
-      lastName: c.lastName,
-      phone: c.phone,
-      whatsappOptIn: c.whatsappOptIn,
-      whatsappOptInAt: c.whatsappOptIn ? now : null,
-      acceptedTermsAt: now,
-      userId: c.userId ?? null,
-    })
-    .onConflictDoUpdate({
-      target: T.customers.email,
-      set: {
-        firstName: c.firstName,
-        lastName: c.lastName,
-        phone: c.phone,
-        acceptedTermsAt: now,
-        updatedAt: now,
-        // Opting in is recorded; leaving the box unticked on a later order does not opt out.
-        ...(c.whatsappOptIn ? { whatsappOptIn: true, whatsappOptInAt: now } : {}),
-        erasedAt: null,
-      },
-    })
-    .returning({ id: T.customers.id });
-  return row!.id;
+  const optIn = c.whatsappOptIn ? { whatsappOptIn: true, whatsappOptInAt: now } : {};
+  const details = { firstName: c.firstName, lastName: c.lastName, phone: c.phone };
+  let id: string;
+  let consentApplies = true;
+  let wasOptedIn = false;
+
+  if (c.customerId) {
+    const [row] = await db
+      .select({ whatsappOptIn: T.customers.whatsappOptIn })
+      .from(T.customers)
+      .where(eq(T.customers.id, c.customerId))
+      .for("update");
+    if (!row) throw new CartError("Please sign in again.");
+    wasOptedIn = row.whatsappOptIn;
+    await db
+      .update(T.customers)
+      .set({ ...details, ...optIn, acceptedTermsAt: now, updatedAt: now })
+      .where(eq(T.customers.id, c.customerId));
+    id = c.customerId;
+  } else {
+    const [inserted] = await db
+      .insert(T.customers)
+      .values({ email: c.email, ...details, ...optIn, acceptedTermsAt: now, userId: c.userId ?? null })
+      .onConflictDoNothing({ target: T.customers.email })
+      .returning({ id: T.customers.id });
+    if (inserted) id = inserted.id;
+    else {
+      const [existing] = await db
+        .select({ id: T.customers.id, userId: T.customers.userId, whatsappOptIn: T.customers.whatsappOptIn })
+        .from(T.customers)
+        .where(eq(T.customers.email, c.email))
+        .for("update");
+      id = existing!.id;
+      wasOptedIn = existing!.whatsappOptIn;
+      const someoneElsesAccount = Boolean(existing!.userId && existing!.userId !== c.userId);
+      consentApplies = !someoneElsesAccount;
+      await db
+        .update(T.customers)
+        .set({
+          acceptedTermsAt: now,
+          updatedAt: now,
+          erasedAt: null,
+          // Opting in is recorded; leaving the box unticked on a later order does not opt out.
+          ...(someoneElsesAccount ? {} : { ...details, ...optIn }),
+        })
+        .where(eq(T.customers.id, id));
+    }
+  }
+  if (consentApplies) {
+    await recordConsent(db, id, "terms", true, "checkout", c.ip);
+    if (c.whatsappOptIn && !wasOptedIn) await recordConsent(db, id, "whatsapp", true, "checkout", c.ip);
+  }
+  return id;
 }
 
 /**
@@ -187,16 +220,16 @@ export async function createOrderFromCart(
   );
   const number = await nextNumber(tx, "order", now);
   const accessToken = randomBytes(24).toString("base64url");
-  const customerId =
-    ctx.customerId ??
-    (await upsertCustomer(tx, {
-      email: input.email,
-      firstName: input.firstName,
-      lastName: input.lastName,
-      phone: input.phone,
-      whatsappOptIn: input.whatsappOptIn,
-      userId: ctx.userId,
-    }));
+  const customerId = await upsertCustomer(tx, {
+    email: input.email,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    phone: input.phone,
+    whatsappOptIn: input.whatsappOptIn,
+    userId: ctx.userId,
+    customerId: ctx.customerId,
+    ip: ctx.ip,
+  });
 
   const [order] = await tx
     .insert(T.orders)

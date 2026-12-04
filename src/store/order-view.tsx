@@ -6,7 +6,7 @@ import { CARRIER_NAMES, SHIPMENT_STATUS_LABELS } from "@/server/shipping/shipmen
 import { formatDateTime, formatMoney } from "@/ui/format";
 import { LineDetails } from "./line-summary";
 
-const STATUS_TEXT: Record<string, { title: string; body: string }> = {
+export const STATUS_TEXT: Record<string, { title: string; body: string }> = {
   pending_payment: { title: "Waiting for payment", body: "Complete your payment to confirm the order." },
   awaiting_eft: {
     title: "Waiting for your EFT",

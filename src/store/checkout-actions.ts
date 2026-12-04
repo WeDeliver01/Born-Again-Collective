@@ -6,6 +6,8 @@ import { z } from "zod";
 import { getDb, schema } from "@/db/client";
 import { readCartId } from "@/server/cart/cookie";
 import { loadCart } from "@/server/cart/service";
+import { rememberAddress } from "@/server/customers/service";
+import { getCustomer } from "@/server/customers/session";
 import { logger } from "@/server/logger";
 import { orderPath } from "@/server/orders/context";
 import { addressSchema, type CreatedOrder, createOrderFromCart } from "@/server/orders/create";
@@ -90,6 +92,7 @@ export async function placeOrderAction(_: StoreState, form: FormData): Promise<S
           postalCode: field(form, "address.postalCode"),
         };
   const lockerId = field(form, "lockerId");
+  const customer = await getCustomer();
   const result = await runStore(async (tx) => {
     const order = await createOrderFromCart(
       tx,
@@ -109,8 +112,10 @@ export async function placeOrderAction(_: StoreState, form: FormData): Promise<S
         whatsappOptIn: form.get("whatsappOptIn") === "on",
         acceptTerms: (form.get("acceptTerms") === "on") as true,
       },
-      { ip },
+      { ip, userId: customer?.userId ?? null, customerId: customer?.id ?? null },
     );
+    if (customer && address && delivery === "delivery")
+      await rememberAddress(tx, customer.id, address as never);
     return { ok: true, message: "Order placed", redirect: JSON.stringify(order) };
   });
   if (!result.ok || !result.redirect) return result;

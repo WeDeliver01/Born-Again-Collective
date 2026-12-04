@@ -4,7 +4,10 @@ import { cache } from "react";
 import { getDb } from "@/db/client";
 import { availableQuantity, stockMessage } from "@/server/catalog/pricing";
 import { getProductBySlug, listProducts } from "@/server/catalog/queries";
+import { isInWishlist } from "@/server/customers/service";
+import { getCustomer } from "@/server/customers/session";
 import { getSetting } from "@/server/settings/service";
+import { WishlistButton } from "@/store/account/wishlist-button";
 import { ProductGrid } from "@/store/product-card";
 import { PurchasePanel } from "@/store/purchase-panel";
 import { Track } from "@/store/track";
@@ -35,11 +38,12 @@ export default async function ProductPage({ params }: Props) {
   const d = await load((await params).slug);
   if (!d || d.product.kind === "addon") notFound();
   const db = getDb();
-  const [inv, limits, gift, profile] = await Promise.all([
+  const [inv, limits, gift, profile, customer] = await Promise.all([
     getSetting(db, "inventory.defaults"),
     getSetting(db, "orders.limits"),
     getSetting(db, "gifting.message"),
     getSetting(db, "store.profile"),
+    getCustomer(),
   ]);
   const p = d.product;
   const related = (await listProducts(db, { kinds: [p.kind], limit: 5 }))
@@ -101,6 +105,13 @@ export default async function ProductPage({ params }: Props) {
         giftMessageMax={gift.maxLength}
         maxQuantity={limits.maxQuantityPerLine}
         hasSizeGuide={Boolean(d.sizeGuide)}
+        wishlist={
+          <WishlistButton
+            productId={p.id}
+            saved={customer ? await isInWishlist(db, customer.id, p.id) : false}
+            backTo={`/products/${p.slug}`}
+          />
+        }
       />
 
       <div className="mt-20 grid gap-12 border-t border-line pt-14 lg:grid-cols-2">
