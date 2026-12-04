@@ -14,7 +14,7 @@
 From PowerShell on your machine:
 
 ```powershell
-ssh you@your-vps
+ssh root@bornagaincollective.co.za
 ```
 
 Then on the VPS:
@@ -82,8 +82,8 @@ and `real_ip_header CF-Connecting-IP;` so `$remote_addr` is the true sender.
 
 ### Running on a temporary address first
 
-The store can run on a temporary address (for example `shop.operandis.co.za`) until the real
-domain is connected. Nothing in the code names a domain: everything follows `APP_URL`.
+The store's domain is `bornagaincollective.co.za`. Before it was connected the store ran on `shop.operandis.co.za`;
+these steps apply to any temporary address used the same way. Nothing in the code names a domain: everything follows `APP_URL`.
 
 1. **DNS**: an `A` record for the temporary host pointing at the VPS IP.
 2. **Reverse proxy**: a site for the temporary host forwarding to `http://127.0.0.1:3100`, with a
@@ -108,10 +108,11 @@ from it point at the temporary address.
 
 ### Moving to the real domain
 
-1. DNS for the real domain points at the VPS; add a reverse proxy site for it with TLS.
-2. `.env`: `APP_URL=https://the-real-domain`, and `SITE_INDEXING=on` (or delete the line).
+1. DNS for `bornagaincollective.co.za` and `www.bornagaincollective.co.za` points at the VPS; add a reverse proxy site for it with TLS
+   covering both names. `www` redirects to `bornagaincollective.co.za`.
+2. `.env`: `APP_URL=https://bornagaincollective.co.za`, and `SITE_INDEXING=on` (or delete the line).
 3. `./scripts/deploy.sh`.
-4. Supabase URL Configuration: Site URL becomes the real domain; add `https://the-real-domain/**`
+4. Supabase URL Configuration: Site URL becomes the real domain; add `https://bornagaincollective.co.za/**`
    to Redirect URLs. Keep the temporary entry for a week, then remove it.
 5. **Admin > Integrations > Yoco**: press _Register with Yoco_ again. This registers the new
    address and removes the old registration.
@@ -122,7 +123,7 @@ from it point at the temporary address.
    nginx use:
 
    ```nginx
-   location / { return 301 https://the-real-domain$request_uri; }
+   location / { return 301 https://bornagaincollective.co.za$request_uri; }
    ```
 
    Do this after steps 5 and 6, so no payment notification is still addressed to the old host.
@@ -240,7 +241,7 @@ docker compose -f compose.prod.yml run --rm migrate node dist/scripts/grant-admi
 ## Every deploy after that
 
 ```powershell
-ssh you@your-vps "cd /opt/born-again-collective && ./scripts/deploy.sh"
+ssh root@bornagaincollective.co.za "cd /opt/born-again-collective && ./scripts/deploy.sh"
 ```
 
 The script pulls `main`, builds the image, applies migrations, restarts `web` and `worker`, and
@@ -257,7 +258,7 @@ pnpm exec playwright install chromium
 Each time:
 
 ```powershell
-$env:E2E_BASE_URL = "https://your-domain"; pnpm e2e
+$env:E2E_BASE_URL = "https://bornagaincollective.co.za"; pnpm e2e
 ```
 
 ## Day to day

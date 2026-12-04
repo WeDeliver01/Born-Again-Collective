@@ -10,8 +10,8 @@ the detail behind each one.
 - [ ] Reverse proxy site for the domain points at `http://127.0.0.1:3100`, TLS issued.
 - [ ] The proxy sends `X-Real-IP` (needed for BobPay). With Cloudflare in front, its real IP
       setup is done (runbook, "Point the domain at it").
-- [ ] `curl -sI https://your-domain` shows `content-security-policy` and `strict-transport-security`.
-- [ ] On the real domain, `SITE_INDEXING` is `on` (or absent) and `https://your-domain/robots.txt`
+- [ ] `curl -sI https://bornagaincollective.co.za` shows `content-security-policy` and `strict-transport-security`.
+- [ ] On the real domain, `SITE_INDEXING` is `on` (or absent) and `https://bornagaincollective.co.za/robots.txt`
       lists a sitemap. On a temporary address it is `off` (runbook, "Running on a temporary address
       first").
 
@@ -79,7 +79,7 @@ Use your own email and a low value. Delete nothing afterwards: the history is us
 
 ## 8. Checks
 
-- [ ] From your machine: `$env:E2E_BASE_URL = "https://your-domain"; pnpm e2e` passes.
+- [ ] From your machine: `$env:E2E_BASE_URL = "https://bornagaincollective.co.za"; pnpm e2e` passes.
 - [ ] Backups: cron line installed, first `./scripts/backup.sh` run ends with "Backed up to", the
       folder is copied off the server.
 - [ ] Admin > Logs: no errors or warnings left unexplained.
