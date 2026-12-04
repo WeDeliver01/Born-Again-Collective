@@ -5,11 +5,11 @@ import { PageHeader } from "@/ui/surface";
 
 export const metadata: Metadata = { title: "Business rules" };
 
-/** Store profile and bank details live under Settings; everything else is a business rule. */
+/** Store profile and bank details live under Settings and design under Design; the rest are business rules. */
 const STORE_SETTINGS = new Set<SettingKey>(["store.profile", "store.eft_bank_details"]);
 
 export default function RulesPage() {
-  const keys = SETTING_KEYS.filter((k) => !STORE_SETTINGS.has(k));
+  const keys = SETTING_KEYS.filter((k) => !STORE_SETTINGS.has(k) && settingDefinitions[k].group !== "Design");
   const groups = [...new Set(keys.map((k) => settingDefinitions[k].group))];
   return (
     <>

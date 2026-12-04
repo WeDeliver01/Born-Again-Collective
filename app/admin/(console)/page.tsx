@@ -7,6 +7,7 @@ import { RevenueChart } from "@/admin/revenue-chart";
 import { getDb, schema } from "@/db/client";
 import { funnel, revenueByDay, salesSummary, topProducts, workQueue } from "@/server/analytics/dashboard";
 import { requireAdmin } from "@/server/auth/admin";
+import { listPages } from "@/server/content/pages";
 import { integrations } from "@/server/integrations/registry";
 import { getIntegrationView } from "@/server/integrations/service";
 import { getSetting } from "@/server/settings/service";
@@ -18,8 +19,8 @@ export const metadata: Metadata = { title: "Dashboard" };
 export default async function Dashboard() {
   const admin = await requireAdmin();
   const db = getDb();
-  const [views, profile, bank, [pending], [dead], events, sales, daily, steps, top, work] = await Promise.all(
-    [
+  const [views, profile, bank, [pending], [dead], events, sales, daily, steps, top, work, pages] =
+    await Promise.all([
       Promise.all(integrations.map((i) => getIntegrationView(db, i.key))),
       getSetting(db, "store.profile"),
       getSetting(db, "store.eft_bank_details"),
@@ -31,8 +32,9 @@ export default async function Dashboard() {
       funnel(db, 30),
       topProducts(db, 30, 5),
       workQueue(db),
-    ],
-  );
+      listPages(db),
+    ]);
+  const policies = pages.filter((p) => p.kind === "policy");
   const on = (key: string) => views.find((v) => v.key === key)?.enabled ?? false;
 
   const checklist = [
@@ -52,6 +54,11 @@ export default async function Dashboard() {
       done: on("resend") || on("smtp"),
       label: "Email sending (Resend or SMTP)",
       href: "/admin/integrations",
+    },
+    {
+      done: policies.length > 0 && policies.every((p) => !p.starterWording),
+      label: "Read and publish your terms, returns, privacy and shipping pages",
+      href: "/admin/design",
     },
     { done: admin.hasMfa, label: "Two-factor authentication on your account", href: "/admin/settings" },
   ];

@@ -51,6 +51,11 @@ export const COMMERCE_TABLES = [
   "analytics_events",
   "notification_templates",
   "consents",
+  "pages",
+  "page_versions",
+  "announcements",
+  "faqs",
+  "navigation_menus",
 ];
 
 export const core = (over: Record<string, unknown> = {}) => ({

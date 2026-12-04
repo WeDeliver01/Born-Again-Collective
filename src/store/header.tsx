@@ -12,11 +12,13 @@ export function StoreHeader({
   links,
   bagCount,
   announcement,
+  logo,
 }: {
   name: string;
   links: NavLink[];
   bagCount: number;
   announcement?: ReactNode;
+  logo?: { src: string; height: number; width: number } | null;
 }) {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur-xl">
@@ -32,7 +34,7 @@ export function StoreHeader({
           <nav className="absolute top-12 left-0 w-64 rounded-[var(--radius-lg)] border border-line bg-paper p-3 shadow-lg">
             {links.map((l) => (
               <Link
-                key={l.href}
+                key={`${l.href}${l.label}`}
                 href={l.href}
                 className="block rounded-[var(--radius-sm)] px-3 py-2.5 text-[15px] hover:bg-mist"
               >
@@ -42,11 +44,26 @@ export function StoreHeader({
           </nav>
         </details>
         <Link href="/" className="text-[14px] font-semibold tracking-[0.18em] whitespace-nowrap uppercase">
-          {name}
+          {logo ? (
+            // biome-ignore lint/performance/noImgElement: served pre-sized from /media
+            <img
+              src={logo.src}
+              alt={name}
+              height={logo.height}
+              width={logo.width}
+              style={{ height: logo.height, width: "auto" }}
+            />
+          ) : (
+            name
+          )}
         </Link>
         <nav className="hidden flex-1 items-center justify-center gap-8 lg:flex" aria-label="Main">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className="text-[14px] text-ink-soft transition hover:text-ink">
+            <Link
+              key={`${l.href}${l.label}`}
+              href={l.href}
+              className="text-[14px] text-ink-soft transition hover:text-ink"
+            >
               {l.label}
             </Link>
           ))}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contrastRatio, HEX } from "@/ui/contrast";
 
 /**
  * Every business rule and store setting, in one place. Each entry has a Zod schema, a default and
@@ -7,6 +8,10 @@ import { z } from "zod";
  */
 
 const cents = z.number().int().min(0);
+const hex = z
+  .string()
+  .regex(HEX, "Use a hex colour such as #B8975A")
+  .transform((v) => v.toLowerCase());
 const province = z.enum([
   "Eastern Cape",
   "Free State",
@@ -282,6 +287,54 @@ export const settingDefinitions = {
       notificationDays: 180,
       completedJobDays: 14,
     },
+  },
+  "design.theme": {
+    group: "Design",
+    label: "Brand colours and shape",
+    description:
+      "The storefront's accent colours, text colour, corner style and button shape. Colours are checked for readability before they are saved.",
+    schema: z
+      .object({
+        gold: hex,
+        goldDeep: hex,
+        ink: hex,
+        corners: z.enum(["sharp", "soft", "round"]),
+        buttons: z.enum(["pill", "rounded", "square"]),
+        headingFont: z.enum(["serif", "sans"]),
+      })
+      .superRefine((v, ctx) => {
+        const check = (path: string, ratio: number, min: number, what: string) => {
+          if (ratio < min)
+            ctx.addIssue({
+              code: "custom",
+              path: [path],
+              message: `${what} is ${ratio}:1. It needs at least ${min}:1 to be readable.`,
+            });
+        };
+        check("ink", contrastRatio(v.ink, "#ffffff"), 7, "Text on white");
+        check("goldDeep", contrastRatio(v.goldDeep, "#ffffff"), 4.5, "Accent text on white");
+        check("gold", contrastRatio(v.gold, v.ink), 4.5, "Accent on the text colour");
+      }),
+    default: {
+      gold: "#b8975a",
+      goldDeep: "#8c6d32",
+      ink: "#111111",
+      corners: "soft",
+      buttons: "pill",
+      headingFont: "serif",
+    },
+  },
+  "design.brand": {
+    group: "Design",
+    label: "Logo and icon",
+    description:
+      "Your logo in the header and the icon shown in browser tabs. Without a logo the store name is shown.",
+    schema: z.object({
+      logoMediaId: z.union([z.uuid(), z.literal("")]),
+      logoHeight: z.number().int().min(16).max(64),
+      faviconMediaId: z.union([z.uuid(), z.literal("")]),
+    }),
+    default: { logoMediaId: "", logoHeight: 28, faviconMediaId: "" },
   },
 } as const;
 

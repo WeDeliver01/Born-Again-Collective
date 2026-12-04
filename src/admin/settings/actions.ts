@@ -31,7 +31,8 @@ export async function saveSettingAction(
     const db = getDb();
     const actor = await actorFor(admin);
     const saved = await db.transaction((tx) => updateSetting(tx, actor, key, value, version));
-    revalidatePath("/admin", "layout");
+    // Settings shape the storefront (theme, profile) as well as the admin.
+    revalidatePath("/", "layout");
     return { status: "saved", version: saved.version, message: `${settingDefinitions[key].label} saved.` };
   } catch (err) {
     if (err instanceof SettingValidationError) {

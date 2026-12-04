@@ -22,6 +22,8 @@ export type SettingField =
       label: string;
       type: "select";
       options: readonly string[];
+      /** Display names for options, when the stored value is not readable on its own. */
+      optionLabels?: Record<string, string>;
       help?: string;
       allowEmpty?: boolean;
     }
@@ -196,6 +198,49 @@ export const settingFields: Record<SettingKey, SettingField[]> = {
     { path: "webhookDays", label: "Webhooks", type: "integer", suffix: "days", min: 30 },
     { path: "notificationDays", label: "Emails and WhatsApp", type: "integer", suffix: "days", min: 30 },
     { path: "completedJobDays", label: "Completed jobs", type: "integer", suffix: "days", min: 1 },
+  ],
+  "design.theme": [
+    {
+      path: "gold",
+      label: "Accent colour",
+      type: "text",
+      help: "Fills, rules and icons. Default #B8975A.",
+      maxLength: 7,
+    },
+    {
+      path: "goldDeep",
+      label: "Accent text colour",
+      type: "text",
+      help: "A darker accent for text on white. Default #8C6D32.",
+      maxLength: 7,
+    },
+    { path: "ink", label: "Text and button colour", type: "text", help: "Default #111111.", maxLength: 7 },
+    {
+      path: "corners",
+      label: "Corners",
+      type: "select",
+      options: ["sharp", "soft", "round"],
+      optionLabels: { sharp: "Sharp", soft: "Soft (default)", round: "Round" },
+    },
+    {
+      path: "buttons",
+      label: "Button shape",
+      type: "select",
+      options: ["pill", "rounded", "square"],
+      optionLabels: { pill: "Pill (default)", rounded: "Rounded", square: "Square" },
+    },
+    {
+      path: "headingFont",
+      label: "Headings",
+      type: "select",
+      options: ["serif", "sans"],
+      optionLabels: { serif: "Serif, Cormorant Garamond (default)", sans: "Sans serif, Inter" },
+    },
+  ],
+  "design.brand": [
+    { path: "logoMediaId", label: "Logo", type: "text" },
+    { path: "logoHeight", label: "Logo height", type: "integer", suffix: "px", min: 16 },
+    { path: "faviconMediaId", label: "Browser icon", type: "text" },
   ],
 };
 

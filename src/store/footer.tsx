@@ -30,7 +30,7 @@ export function StoreFooter({
           <p className="text-[12px] font-medium tracking-[0.14em] text-muted uppercase">Shop</p>
           <ul className="mt-4 space-y-2.5 text-[14px]">
             {shopLinks.map((l) => (
-              <li key={l.href}>
+              <li key={`${l.href}${l.label}`}>
                 <Link href={l.href} className="hover:underline">
                   {l.label}
                 </Link>
@@ -42,7 +42,7 @@ export function StoreFooter({
           <p className="text-[12px] font-medium tracking-[0.14em] text-muted uppercase">Help</p>
           <ul className="mt-4 space-y-2.5 text-[14px]">
             {infoLinks.map((l) => (
-              <li key={l.href}>
+              <li key={`${l.href}${l.label}`}>
                 <Link href={l.href} className="hover:underline">
                   {l.label}
                 </Link>

@@ -29,6 +29,13 @@
       "when": 1796325021902,
       "tag": "0003_consents",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796361810720,
+      "tag": "0004_content",
+      "breakpoints": true
     }
   ]
 }

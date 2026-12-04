@@ -125,7 +125,7 @@ export function SettingForm({
                     {f.allowEmpty ? <option value="">Choose</option> : null}
                     {f.options.map((o) => (
                       <option key={o} value={o}>
-                        {o}
+                        {f.optionLabels?.[o] ?? o}
                       </option>
                     ))}
                   </Select>

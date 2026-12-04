@@ -1,13 +1,29 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import type { PageSection } from "@/content/sections";
 import { getDb } from "@/db/client";
 import { listProducts } from "@/server/catalog/queries";
+import { publishedHome } from "@/server/content/pages";
 import { getStoreChrome } from "@/store/chrome";
 import { ProductGrid } from "@/store/product-card";
+import { Sections } from "@/store/sections/render";
 import { buttonClass } from "@/ui/button";
 import { mediaSrc, mediaSrcSet } from "@/ui/media";
 
+export async function generateMetadata(): Promise<Metadata> {
+  const page = await publishedHome(getDb());
+  if (!page) return {};
+  return {
+    ...(page.seoTitle ? { title: { absolute: page.seoTitle } } : {}),
+    ...(page.seoDescription ? { description: page.seoDescription } : {}),
+  };
+}
+
+/** The home page from Design, Pages once published. Until then, this built-in layout. */
 export default async function Home() {
   const db = getDb();
+  const page = await publishedHome(db);
+  if (page?.published) return <Sections sections={page.published as PageSection[]} />;
   const [{ profile, collections }, featured] = await Promise.all([
     getStoreChrome(),
     listProducts(db, { sort: "featured", limit: 8 }),
