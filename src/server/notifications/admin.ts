@@ -166,23 +166,24 @@ export async function previewTemplate(
 }
 
 /** Send the saved version with example data to the store's support email, and log the result. */
-export async function sendTestTemplate(db: DbOrTx, key: string, appUrl: string) {
+/** Send `key` with sample values, to `to` or else the store's support email. Returns the recipient. */
+export async function sendTestTemplate(db: DbOrTx, key: string, appUrl: string, to?: string) {
   const profile = await getSetting(db, "store.profile");
-  if (!profile.supportEmail)
-    throw new UserError("Add a support email in Settings first. Test emails go there.");
+  const recipient = to || profile.supportEmail;
+  if (!recipient) throw new UserError("Add a support email in Settings first. Test emails go there.");
   const msg = await previewTemplate(db, key, appUrl);
   const subject = `[Test] ${msg.subject}`;
   const [log] = await db
     .insert(T.notificationsLog)
-    .values({ channel: "email", template: key, recipient: profile.supportEmail, subject, status: "queued" })
+    .values({ channel: "email", template: key, recipient, subject, status: "queued" })
     .returning({ id: T.notificationsLog.id });
   try {
-    const sent = await deliverEmail(db, profile.supportEmail, { ...msg, subject });
+    const sent = await deliverEmail(db, recipient, { ...msg, subject });
     await db
       .update(T.notificationsLog)
       .set({ status: "sent", provider: sent.provider, providerMessageId: sent.messageId, sentAt: new Date() })
       .where(eq(T.notificationsLog.id, log!.id));
-    return profile.supportEmail;
+    return recipient;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     await db

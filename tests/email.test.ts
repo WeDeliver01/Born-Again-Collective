@@ -3,8 +3,9 @@ import { schema } from "@/db/client";
 import { resetEnvCache } from "@/env";
 import { resetKeyringCache } from "@/server/crypto/secretbox";
 import { saveIntegration } from "@/server/integrations/service";
+import { sendTestTemplate } from "@/server/notifications/admin";
 import { sendEmailJob } from "@/server/notifications/handler";
-import { renderTemplate } from "@/server/notifications/templates";
+import { renderTemplate, TEMPLATES } from "@/server/notifications/templates";
 import { updateSetting } from "@/server/settings/service";
 import { COMMERCE_TABLES } from "./fixtures";
 import { actor, randomKey, resetTables, testDb } from "./helpers";
@@ -98,5 +99,35 @@ describe("email job", () => {
     await expect(sendEmailJob({ template: "test", to: "a@b.co" }, { db, job })).rejects.toThrow(
       /domain not verified/,
     );
+  });
+});
+
+describe("test sends", () => {
+  beforeAll(() => {
+    process.env.APP_ENCRYPTION_KEY = randomKey();
+    process.env.NEXT_PUBLIC_SUPABASE_URL ??= "https://x.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??= "sb_publishable_test";
+    resetEnvCache();
+    resetKeyringCache();
+  });
+  beforeEach(() => resetTables(db, COMMERCE_TABLES));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("sends every template to a chosen address through Resend", async () => {
+    await saveIntegration(db, actor, "resend", {
+      enabled: true,
+      publicConfig: { fromAddress: "orders@shop.example", fromName: "Shop" },
+      secrets: { apiKey: "re_secret_123456" },
+    });
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: "msg_1" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    for (const t of TEMPLATES)
+      await sendTestTemplate(db, t.key, "https://shop.example", "tester@example.com");
+    expect(fetchMock).toHaveBeenCalledTimes(TEMPLATES.length);
+    const logs = await db.select().from(schema.notificationsLog);
+    expect(logs).toHaveLength(TEMPLATES.length);
+    expect(logs.every((l) => l.status === "sent" && l.recipient === "tester@example.com")).toBe(true);
+    const bodies = fetchMock.mock.calls.map((c: unknown[]) => JSON.parse(String((c[1] as RequestInit).body)));
+    expect(bodies.every((b) => String(b.subject).startsWith("[Test] "))).toBe(true);
   });
 });
