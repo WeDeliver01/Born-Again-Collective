@@ -41,6 +41,7 @@ export function sampleVars(appUrl: string): {
       paymentMethod: "Yoco",
       adminUrl: `${appUrl}/admin`,
       cartUrl: `${appUrl}/cart`,
+      optOutUrl: `${appUrl}/cart/stop/sample`,
       cartSummary: SAMPLE_SUMMARY,
       reviewUrl: `${appUrl}/orders/ORD-261204-0001/review?t=sample`,
       quoteNumber: "QR-261204-0001",

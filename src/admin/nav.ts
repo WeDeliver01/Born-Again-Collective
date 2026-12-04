@@ -15,6 +15,7 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
     label: "Sales",
     items: [
       { href: "/admin/orders", label: "Orders", icon: "ShoppingBag" },
+      { href: "/admin/abandoned", label: "Abandoned bags", icon: "ShoppingCart" },
       { href: "/admin/quotes", label: "Bulk quotes", icon: "FileText" },
       { href: "/admin/transactions", label: "Transactions", icon: "CreditCard" },
       { href: "/admin/customers", label: "Customers", icon: "Users" },

@@ -132,6 +132,9 @@ export const carts = pgTable(
       .default("active"),
     recoveryStage: smallint("recovery_stage").notNull().default(0),
     recoveryOptOut: boolean("recovery_opt_out").notNull().default(false),
+    /** When the last reminder (email or WhatsApp) went out. A later order counts as recovered. */
+    recoveryLastSentAt: ts("recovery_last_sent_at"),
+    recoveryWhatsappAt: ts("recovery_whatsapp_at"),
     lastActivityAt: ts("last_activity_at").notNull().defaultNow(),
     convertedOrderId: uuid("converted_order_id"),
     createdAt: createdAt(),

@@ -4,6 +4,7 @@ import type { OrderStatus, PaymentMethod } from "@/db/schema/commerce";
 import { type Actor, audit } from "@/server/audit";
 import { UserError } from "@/server/errors";
 import { enqueue } from "@/server/jobs/queue";
+import { reopenCartAfterExpiry } from "@/server/recovery/service";
 import { getSetting } from "@/server/settings/service";
 import { recordSystemEvent } from "@/server/system-events";
 import { addOrderEvent } from "./events";
@@ -381,7 +382,7 @@ export async function expireOrder(db: DbOrTx, orderId: string, now = new Date())
   const [o] = await db.select().from(T.orders).where(eq(T.orders.id, orderId));
   if (o?.paymentStatus !== "unpaid" || !["pending_payment", "awaiting_eft"].includes(o.status)) return false;
   if (o.expiresAt && o.expiresAt > now) return false;
-  return cancelOrder(db, orderId, {
+  const cancelled = await cancelOrder(db, orderId, {
     reason:
       o.status === "awaiting_eft"
         ? "We did not receive the EFT payment in time."
@@ -390,6 +391,9 @@ export async function expireOrder(db: DbOrTx, orderId: string, now = new Date())
     // A card checkout that was abandoned gets no email; an EFT order the customer was waiting on does.
     notify: o.status === "awaiting_eft",
   });
+  // The customer left the card payment page: give them their bag back, and remind them about it.
+  if (cancelled && o.status === "pending_payment") await reopenCartAfterExpiry(db, orderId, o.createdAt);
+  return cancelled;
 }
 
 const TRANSITIONS: Partial<Record<OrderStatus, OrderStatus[]>> = {

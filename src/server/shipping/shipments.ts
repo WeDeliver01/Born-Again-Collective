@@ -5,6 +5,7 @@ import { type DbOrTx, schema } from "@/db/client";
 import type { ShipmentStatus } from "@/db/schema/fulfilment";
 import { type Actor, audit, SYSTEM_ACTOR } from "@/server/audit";
 import { enqueue } from "@/server/jobs/queue";
+import { whatsappReady } from "@/server/messaging/whatsapp";
 import { orderUrl } from "@/server/orders/context";
 import { addOrderEvent } from "@/server/orders/events";
 import { OrderError, setOrderStatus } from "@/server/orders/lifecycle";
@@ -184,6 +185,13 @@ export async function recordShipment(
     },
     { dedupeKey: `email:order_shipped:${row!.id}` },
   );
+  if (await whatsappReady(db, "order_shipped"))
+    await enqueue(
+      db,
+      "notify.whatsapp",
+      { kind: "order_shipped", orderId: order.id, params: [trackingUrl ?? ""] },
+      { dedupeKey: `whatsapp:order_shipped:${row!.id}` },
+    );
   return row!;
 }
 

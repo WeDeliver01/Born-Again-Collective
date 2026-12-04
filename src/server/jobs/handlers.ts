@@ -2,8 +2,11 @@ import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { schema } from "@/db/client";
 import { env } from "@/env";
+import { whatsappMessage } from "@/server/messaging/messages";
+import { whatsappJob } from "@/server/messaging/whatsapp";
 import { sendEmailJob } from "@/server/notifications/handler";
 import { expireOrder } from "@/server/orders/lifecycle";
+import { recoverySweep } from "@/server/recovery/service";
 import { getSetting } from "@/server/settings/service";
 import { trackOpenShipments } from "@/server/shipping/courier-guy";
 import { enqueue } from "./queue";
@@ -87,9 +90,16 @@ export const trackSweep: JobHandler = async (_payload, { db }) => {
   await trackOpenShipments(db);
 };
 
+/** Queue abandoned bag reminders that are due. */
+export const recoverySweepJob: JobHandler = async (_payload, { db }) => {
+  await recoverySweep(db);
+};
+
 export const handlers: Record<string, JobHandler> = {
+  "carts.recovery_sweep": recoverySweepJob,
   "maintenance.prune_logs": pruneLogs,
   "notify.email": sendEmailJob,
+  "notify.whatsapp": whatsappJob(whatsappMessage),
   "order.expire": expireOrderJob,
   "orders.expire_sweep": expireSweep,
   "reviews.request": reviewRequestJob,
@@ -97,6 +107,7 @@ export const handlers: Record<string, JobHandler> = {
 };
 
 export const schedules: Schedule[] = [
+  { type: "carts.recovery_sweep", everyMinutes: 5 },
   { type: "maintenance.prune_logs", everyMinutes: 24 * 60 },
   { type: "orders.expire_sweep", everyMinutes: 5 },
   { type: "shipments.track_sweep", everyMinutes: 15 },

@@ -101,10 +101,11 @@ export const TEMPLATES: TemplateDef[] = [
     key: "abandoned_cart_1",
     name: "Abandoned cart, first reminder",
     audience: "customer",
-    description: "First reminder to a customer who started checkout but did not pay.",
+    description:
+      "First reminder to a customer who started checkout but did not pay. A link to stop reminders is always added if you remove {{optOutUrl}}.",
     subject: "You left something behind",
-    body: "Hi {{firstName}},\n\nYour bag is saved. Pick up where you left off: {{cartUrl}}\n\n{{cartSummary}}",
-    variables: ["firstName", "cartUrl", "cartSummary", "storeName"],
+    body: "Hi {{firstName}},\n\nYour bag is saved. Pick up where you left off: {{cartUrl}}\n\n{{cartSummary}}\n\nNo more reminders about this bag: {{optOutUrl}}",
+    variables: ["firstName", "cartUrl", "cartSummary", "optOutUrl", "storeName"],
   },
   {
     key: "abandoned_cart_2",
@@ -112,8 +113,8 @@ export const TEMPLATES: TemplateDef[] = [
     audience: "customer",
     description: "Second and last reminder.",
     subject: "Still thinking it over?",
-    body: "Hi {{firstName}},\n\nYour bag is still waiting: {{cartUrl}}\n\n{{cartSummary}}\n\nQuestions about sizing or delivery? Just reply.",
-    variables: ["firstName", "cartUrl", "cartSummary", "storeName"],
+    body: "Hi {{firstName}},\n\nYour bag is still waiting: {{cartUrl}}\n\n{{cartSummary}}\n\nQuestions about sizing or delivery? Just reply.\n\nNo more reminders about this bag: {{optOutUrl}}",
+    variables: ["firstName", "cartUrl", "cartSummary", "optOutUrl", "storeName"],
   },
   {
     key: "review_request",

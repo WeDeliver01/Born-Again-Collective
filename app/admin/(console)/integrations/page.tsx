@@ -37,7 +37,11 @@ export default async function IntegrationsPage() {
                     <IntegrationCard
                       key={def.key}
                       def={def}
-                      webhookUrl={def.category === "payments" ? webhookUrl(def.key) : undefined}
+                      webhookUrl={
+                        def.category === "payments" || def.key === "whatsapp"
+                          ? webhookUrl(def.key)
+                          : undefined
+                      }
                       view={{
                         ...view,
                         updatedAt: view.updatedAt?.toISOString() ?? null,

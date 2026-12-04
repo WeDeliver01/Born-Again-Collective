@@ -180,6 +180,12 @@ export function IntegrationCard({
                     returns.
                   </span>
                 </div>
+              ) : def.key === "whatsapp" ? (
+                <p className="text-[13px] text-muted">
+                  In the Meta app, open WhatsApp &gt; Configuration, paste this as the callback URL with your
+                  verify token, and subscribe to the messages field. Customers who reply STOP are then opted
+                  out.
+                </p>
               ) : (
                 <p className="text-[13px] text-muted">
                   Sent with every payment, so there is nothing to register. Notifications are accepted only

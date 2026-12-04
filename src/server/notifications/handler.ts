@@ -4,6 +4,7 @@ import { schema } from "@/db/client";
 import { env } from "@/env";
 import type { JobHandler } from "@/server/jobs/runner";
 import { orderEmailContext } from "@/server/orders/context";
+import { cartEmailContext } from "@/server/recovery/service";
 import { getSetting } from "@/server/settings/service";
 import { recordSystemEvent } from "@/server/system-events";
 import { deliverEmail, EmailNotConfiguredError, loadTemplate, renderForStore } from "./email";
@@ -13,6 +14,8 @@ const payloadSchema = z.object({
   to: z.email().optional(),
   toStaff: z.boolean().optional(),
   orderId: z.uuid().optional(),
+  /** Abandoned bag reminders: skipped if the bag was bought or the customer opted out meanwhile. */
+  cartId: z.uuid().optional(),
   variantId: z.uuid().optional(),
   vars: z.record(z.string(), z.string()).optional(),
   textBlocks: z.record(z.string(), z.string()).optional(),
@@ -27,7 +30,7 @@ export type EmailJob = z.infer<typeof payloadSchema>;
  */
 export const sendEmailJob: JobHandler = async (raw, { db }) => {
   const p = payloadSchema.parse(raw);
-  const t = await loadTemplate(db, p.template);
+  let t = await loadTemplate(db, p.template);
   if (!t.enabled) return;
   const profile = await getSetting(db, "store.profile");
   let vars: Record<string, string> = { ...(p.vars ?? {}) };
@@ -43,6 +46,18 @@ export const sendEmailJob: JobHandler = async (raw, { db }) => {
     to ??= ctx.order.email;
     relatedType ??= "order";
     relatedId ??= p.orderId;
+  }
+  if (p.cartId) {
+    const ctx = await cartEmailContext(db, p.cartId);
+    if (!ctx) return;
+    vars = { ...ctx.vars, ...vars };
+    textBlocks = { ...ctx.textBlocks, ...textBlocks };
+    to ??= ctx.to;
+    relatedType ??= "cart";
+    relatedId ??= p.cartId;
+    // Every reminder carries a way to stop them, even if the owner edited the link out.
+    if (!/\{\{\s*optOutUrl\s*\}\}/.test(t.body))
+      t = { ...t, body: `${t.body}\n\nNo more reminders about this bag: {{optOutUrl}}` };
   }
   if (p.variantId) {
     const [row] = await db
