@@ -301,8 +301,11 @@ async function BaptismCta({ s, media }: Props<"baptism_cta">) {
   const href = await baptismLink(s.buttonHref, live);
   // Nothing to sell and nowhere chosen to send people: leave the section out.
   if (!href) return null;
-  // A photo chosen in Design wins; otherwise the live shirt's own photo.
-  const img = (s.imageId ? media.get(s.imageId) : undefined) ?? live.find((p) => p.image)?.image ?? undefined;
+  // A photo chosen in Design wins and fills the panel; otherwise the live shirt's own product
+  // photo, shown whole on white so none of the shirt is cut off.
+  const chosen = s.imageId ? media.get(s.imageId) : undefined;
+  const img = chosen ?? live.find((p) => p.image)?.image ?? undefined;
+  const whole = !chosen;
   return (
     <section className={wrap}>
       <div className="grid grid-cols-1 overflow-hidden rounded-[var(--radius-xl)] bg-ink text-paper lg:grid-cols-2">
@@ -319,12 +322,18 @@ async function BaptismCta({ s, media }: Props<"baptism_cta">) {
             href={href}
             tabIndex={-1}
             aria-hidden="true"
-            className="relative block aspect-[4/3] overflow-hidden lg:aspect-auto lg:min-h-[26rem]"
+            className={cn(
+              "relative block aspect-[4/3] overflow-hidden lg:aspect-auto lg:min-h-[26rem]",
+              whole && "bg-paper",
+            )}
           >
             <Img
               m={img}
               sizes="(min-width: 1024px) 50vw, 100vw"
-              className="absolute inset-0 h-full w-full object-cover"
+              className={cn(
+                "absolute inset-0 h-full w-full",
+                whole ? "object-contain p-4 sm:p-6" : "object-cover",
+              )}
             />
           </Link>
         ) : (
