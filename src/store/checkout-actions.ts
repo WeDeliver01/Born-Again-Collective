@@ -14,7 +14,7 @@ import { addressSchema, type CreatedOrder, createOrderFromCart } from "@/server/
 import { startPayment } from "@/server/payments/start";
 import { clientIp } from "@/server/request-ip";
 import { type DeliveryOption, getDeliveryOptions } from "@/server/shipping/options";
-import { runStore, type StoreState } from "./action";
+import { limitStore, runStore, type StoreState } from "./action";
 
 const contactSchema = z.object({
   email: z.email().max(200),
@@ -28,6 +28,7 @@ export async function saveContactAction(input: z.input<typeof contactSchema>): P
   const parsed = contactSchema.safeParse(input);
   const cartId = await readCartId();
   if (!parsed.success || !cartId) return;
+  if (await limitStore("saveContact")) return;
   await getDb()
     .update(schema.carts)
     .set({
@@ -53,6 +54,8 @@ export async function deliveryOptionsAction(input: {
 }): Promise<DeliveryResult> {
   const cartId = await readCartId();
   if (!cartId) return { ok: false, message: "Your bag has expired.", options: [] };
+  const blocked = await limitStore("deliveryOptions");
+  if (blocked) return { ok: false, message: blocked.message, options: [] };
   const address = input.address === null ? null : addressSchema.safeParse(input.address);
   if (address && !address.success)
     return { ok: false, message: "Complete your address to see delivery prices.", options: [] };
@@ -73,6 +76,8 @@ function field(form: FormData, name: string) {
 export async function placeOrderAction(_: StoreState, form: FormData): Promise<StoreState> {
   const cartId = await readCartId();
   if (!cartId) return { ok: false, message: "Your bag has expired. Please add your items again." };
+  const blocked = await limitStore("placeOrder");
+  if (blocked) return blocked;
   const h = await headers();
   const ip = clientIp(h);
   const delivery = field(form, "deliveryType");

@@ -206,3 +206,17 @@ export const notificationTemplates = pgTable("notification_templates", {
   enabled: boolean("enabled").notNull().default(true),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS();
+
+/**
+ * Fixed-window counters for rate limits on public actions (src/server/rate-limit.ts). Kept in
+ * Postgres so limits hold across restarts and every app process; old windows are pruned daily.
+ */
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    key: text("key").primaryKey(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    count: integer("count").notNull(),
+  },
+  (t) => [index("rate_limits_window_idx").on(t.windowStart)],
+).enableRLS();

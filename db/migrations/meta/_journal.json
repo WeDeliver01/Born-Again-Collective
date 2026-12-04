@@ -43,6 +43,13 @@
       "when": 1796363110342,
       "tag": "0005_cart_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796363687631,
+      "tag": "0006_rate_limits",
+      "breakpoints": true
     }
   ]
 }

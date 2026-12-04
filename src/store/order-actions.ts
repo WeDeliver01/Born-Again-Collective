@@ -7,6 +7,7 @@ import { logger } from "@/server/logger";
 import { orderPath } from "@/server/orders/context";
 import { orderByToken } from "@/server/orders/create";
 import { startPayment } from "@/server/payments/start";
+import { limitStore } from "./action";
 import type { StoreState } from "./action-state";
 
 /** Open the gateway again for an unpaid card or BobPay order still inside its hold. */
@@ -16,6 +17,8 @@ export async function retryPaymentAction(
   _: StoreState,
   _form: FormData,
 ): Promise<StoreState> {
+  const blocked = await limitStore("retryPayment");
+  if (blocked) return blocked;
   const db = getDb();
   const o = await orderByToken(db, number, token);
   if (o?.status !== "pending_payment" || !o.paymentMethod || o.paymentMethod === "eft") {
@@ -47,6 +50,8 @@ export async function trackOrderAction(_: StoreState, form: FormData): Promise<S
     .trim()
     .toLowerCase();
   if (!number || !email) return { ok: false, message: "Enter your order number and email." };
+  const blocked = await limitStore("trackOrder");
+  if (blocked) return blocked;
   const [o] = await getDb()
     .select({ number: schema.orders.number, accessToken: schema.orders.accessToken })
     .from(schema.orders)

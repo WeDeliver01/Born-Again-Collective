@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/db/client";
 import { orderByToken } from "@/server/orders/create";
 import { submitReview } from "@/server/reviews/service";
-import { runStore, type StoreState } from "./action";
+import { limitStore, runStore, type StoreState } from "./action";
 
 export async function submitReviewAction(
   number: string,
@@ -13,6 +13,8 @@ export async function submitReviewAction(
   _: StoreState,
   form: FormData,
 ): Promise<StoreState> {
+  const blocked = await limitStore("submitReview");
+  if (blocked) return blocked;
   const order = await orderByToken(getDb(), number, token);
   if (!order) return { ok: false, message: "This link is not valid.", at: Date.now() };
   const r = await runStore(async (tx) => {

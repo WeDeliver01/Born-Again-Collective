@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 import { recordEvent } from "@/server/analytics/events";
 import { readCartId, writeCartId } from "@/server/cart/cookie";
 import { addToCart, applyCouponCode, ensureCart, updateLineQuantity } from "@/server/cart/service";
-import { runStore, type StoreState } from "./action";
+import { limitStore, runStore, type StoreState } from "./action";
 
 export async function addToCartAction(_: StoreState, form: FormData): Promise<StoreState> {
+  const blocked = await limitStore("addToCart");
+  if (blocked) return blocked;
   const addons: { variantId: string; quantity: number }[] = [];
   for (const [k, v] of form.entries()) {
     if (k.startsWith("addon.")) addons.push({ variantId: k.slice(6), quantity: Number(v) || 0 });
@@ -46,6 +48,8 @@ export async function updateLineAction(lineId: string, _: StoreState, form: Form
 export async function applyCouponAction(_: StoreState, form: FormData): Promise<StoreState> {
   const cartId = await readCartId();
   if (!cartId) return { ok: false, message: "Add something to your bag first." };
+  const blocked = await limitStore("applyCoupon");
+  if (blocked) return blocked;
   const result = await runStore((tx) =>
     applyCouponCode(tx, cartId, form.get("remove") ? "" : String(form.get("code") ?? "")),
   );

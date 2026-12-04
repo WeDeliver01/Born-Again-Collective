@@ -8,13 +8,15 @@ import { orderPath } from "@/server/orders/context";
 import { orderByToken } from "@/server/orders/create";
 import { startPayment } from "@/server/payments/start";
 import { chooseQuotePayment, submitQuoteRequest } from "@/server/quotes/service";
-import { runStore, type StoreState } from "./action";
+import { limitStore, runStore, type StoreState } from "./action";
 
 const f = (form: FormData, k: string) => String(form.get(k) ?? "").trim();
 
 export async function requestQuoteAction(_: StoreState, form: FormData): Promise<StoreState> {
   // Bots fill every field; people never see this one.
   if (f(form, "website")) return { ok: true, message: "Thank you. We will be in touch.", at: Date.now() };
+  const blocked = await limitStore("requestQuote");
+  if (blocked) return blocked;
   const rows = Number(f(form, "rows")) || 0;
   const items: { description: string; quantity: number; sizes?: string }[] = [];
   for (let i = 0; i < Math.min(rows, 20); i++) {
@@ -51,6 +53,8 @@ export async function payQuoteAction(
 ): Promise<StoreState> {
   const method = f(form, "method") as PaymentMethod;
   if (!PAYMENT_METHODS.includes(method)) return { ok: false, message: "Choose how to pay." };
+  const blocked = await limitStore("retryPayment");
+  if (blocked) return blocked;
   const db = getDb();
   const o = await orderByToken(db, number, token);
   if (!o) return { ok: false, message: "This quote was not found." };
