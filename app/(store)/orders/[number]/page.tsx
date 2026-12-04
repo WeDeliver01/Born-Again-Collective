@@ -1,9 +1,20 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
 import { orderByToken } from "@/server/orders/create";
+import { availablePaymentMethods, PAYMENT_LABELS } from "@/server/payments/methods";
 import { OrderView } from "@/store/order-view";
+import { QuotePay } from "@/store/quote-pay";
 import { RetryPayment } from "@/store/retry-payment";
+import { buttonClass } from "@/ui/button";
+import { formatDateTime } from "@/ui/format";
+
+const PAY_DETAIL: Record<string, string> = {
+  yoco: "Visa, Mastercard, Apple Pay and Google Pay, through Yoco.",
+  bobpay: "Instant EFT, card, Capitec Pay, SnapScan and more, through BobPay.",
+  eft: "Pay into our bank account using your order number as the reference.",
+};
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
 
@@ -30,8 +41,33 @@ export default async function OrderPage({ params, searchParams }: Props) {
             We are waiting for the payment provider to confirm. This page updates when you refresh it.
           </p>
         ) : null}
-        {order.status === "pending_payment" && order.paymentMethod !== "eft" ? (
+        {order.status === "pending_payment" && order.source === "quote" ? (
+          <QuotePay
+            number={order.number}
+            token={t}
+            methods={(await availablePaymentMethods(db)).map((m) => ({
+              method: m,
+              label: PAYMENT_LABELS[m],
+              detail: PAY_DETAIL[m] ?? "",
+            }))}
+            validUntil={order.expiresAt ? formatDateTime(order.expiresAt) : null}
+          />
+        ) : order.status === "pending_payment" && order.paymentMethod && order.paymentMethod !== "eft" ? (
           <RetryPayment number={order.number} token={t} />
+        ) : null}
+        {["shipped", "delivered", "collected"].includes(order.status) ? (
+          <div className="mt-6 rounded-[var(--radius-lg)] border border-line p-5">
+            <p className="font-medium">How was your order?</p>
+            <p className="mt-1 text-[14px] text-muted">
+              A short review helps others choose, and helps us improve.
+            </p>
+            <Link
+              href={`/orders/${order.number}/review?t=${t}`}
+              className={buttonClass("secondary", "md", "mt-4")}
+            >
+              Write a review
+            </Link>
+          </div>
         ) : null}
       </OrderView>
     </div>

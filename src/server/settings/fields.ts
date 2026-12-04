@@ -115,6 +115,25 @@ export const settingFields: Record<SettingKey, SettingField[]> = {
       help: "Shown at checkout so customers can look up their nearest locker.",
     },
   ],
+  "quotes.terms": [
+    { path: "validityDays", label: "Quote valid for (days)", type: "integer" },
+    {
+      path: "minimumQuantity",
+      label: "Suggested minimum pieces",
+      type: "integer",
+      help: "Shown on the Group orders page. Smaller requests are still accepted.",
+    },
+    { path: "responseDays", label: "We reply within (working days)", type: "integer" },
+  ],
+  "reviews.moderation": [
+    { path: "autoApprove", label: "Publish verified reviews without approval", type: "boolean" },
+    {
+      path: "minRatingToAutoApprove",
+      label: "Only publish straight away from this many stars",
+      type: "integer",
+      help: "Lower ratings wait for you, so you can reply first.",
+    },
+  ],
   "accounts.signin": [{ path: "googleEnabled", label: "Show Sign in with Google", type: "boolean" }],
   "shipping.booking": [
     {

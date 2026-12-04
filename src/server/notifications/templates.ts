@@ -130,8 +130,8 @@ export const TEMPLATES: TemplateDef[] = [
     audience: "customer",
     description: "Sent when a customer asks for a bulk quote.",
     subject: "We received your quote request {{quoteNumber}}",
-    body: "Hi {{firstName}},\n\nThank you. We will send your quote within two working days.\n\nReference: {{quoteNumber}}",
-    variables: ["firstName", "quoteNumber", "storeName"],
+    body: "Hi {{firstName}},\n\nThank you. We will send your quote within {{responseDays}} working days.\n\nReference: {{quoteNumber}}",
+    variables: ["firstName", "quoteNumber", "storeName", "responseDays"],
   },
   {
     key: "quote_sent",

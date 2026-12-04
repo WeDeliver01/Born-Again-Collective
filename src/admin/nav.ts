@@ -15,7 +15,7 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
     label: "Sales",
     items: [
       { href: "/admin/orders", label: "Orders", icon: "ShoppingBag" },
-      { href: "/admin/quotes", label: "Bulk quotes", icon: "FileText", phase: 6 },
+      { href: "/admin/quotes", label: "Bulk quotes", icon: "FileText" },
       { href: "/admin/transactions", label: "Transactions", icon: "CreditCard" },
       { href: "/admin/customers", label: "Customers", icon: "Users" },
     ],
@@ -27,7 +27,7 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
       { href: "/admin/inventory", label: "Inventory", icon: "Boxes" },
       { href: "/admin/collections", label: "Collections", icon: "LayoutGrid" },
       { href: "/admin/promotions", label: "Promotions", icon: "Ticket" },
-      { href: "/admin/reviews", label: "Reviews", icon: "Star", phase: 6 },
+      { href: "/admin/reviews", label: "Reviews", icon: "Star" },
     ],
   },
   {
@@ -37,7 +37,7 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
       { href: "/admin/design", label: "Design", icon: "Palette", phase: 7 },
       { href: "/admin/rules", label: "Business rules", icon: "SlidersHorizontal" },
       { href: "/admin/integrations", label: "Integrations", icon: "Plug" },
-      { href: "/admin/notifications", label: "Notifications", icon: "Mail", phase: 6 },
+      { href: "/admin/notifications", label: "Notifications", icon: "Mail" },
       { href: "/admin/logs", label: "Logs", icon: "ScrollText" },
       { href: "/admin/settings", label: "Settings", icon: "Settings" },
     ],

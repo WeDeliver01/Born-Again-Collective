@@ -225,6 +225,26 @@ export const settingDefinitions = {
       whatsappDelayMinutes: 60,
     },
   },
+  "quotes.terms": {
+    group: "Orders",
+    label: "Group quotes",
+    description:
+      "Churches, schools and teams ask for a quote on the Group orders page. When you send a quote, the customer gets a link to pay it. Stock is held until the quote expires.",
+    schema: z.object({
+      validityDays: z.number().int().min(1).max(60),
+      minimumQuantity: z.number().int().min(1).max(10_000),
+      responseDays: z.number().int().min(1).max(30),
+    }),
+    default: { validityDays: 14, minimumQuantity: 10, responseDays: 2 },
+  },
+  "reviews.moderation": {
+    group: "Marketing",
+    label: "Review moderation",
+    description:
+      "Reviews come only from customers who bought the item. Approve them in Reviews before they show, or publish verified reviews straight away.",
+    schema: z.object({ autoApprove: z.boolean(), minRatingToAutoApprove: z.number().int().min(1).max(5) }),
+    default: { autoApprove: false, minRatingToAutoApprove: 4 },
+  },
   "reviews.request": {
     group: "Marketing",
     label: "Review requests",

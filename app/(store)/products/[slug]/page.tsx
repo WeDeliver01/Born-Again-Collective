@@ -6,10 +6,12 @@ import { availableQuantity, stockMessage } from "@/server/catalog/pricing";
 import { getProductBySlug, listProducts } from "@/server/catalog/queries";
 import { isInWishlist } from "@/server/customers/service";
 import { getCustomer } from "@/server/customers/session";
+import { productReviews } from "@/server/reviews/service";
 import { getSetting } from "@/server/settings/service";
 import { WishlistButton } from "@/store/account/wishlist-button";
 import { ProductGrid } from "@/store/product-card";
 import { PurchasePanel } from "@/store/purchase-panel";
+import { ReviewsSection } from "@/store/reviews-section";
 import { Track } from "@/store/track";
 import { mediaSrc } from "@/ui/media";
 
@@ -38,12 +40,13 @@ export default async function ProductPage({ params }: Props) {
   const d = await load((await params).slug);
   if (!d || d.product.kind === "addon") notFound();
   const db = getDb();
-  const [inv, limits, gift, profile, customer] = await Promise.all([
+  const [inv, limits, gift, profile, customer, reviews] = await Promise.all([
     getSetting(db, "inventory.defaults"),
     getSetting(db, "orders.limits"),
     getSetting(db, "gifting.message"),
     getSetting(db, "store.profile"),
     getCustomer(),
+    productReviews(getDb(), d.product.id),
   ]);
   const p = d.product;
   const related = (await listProducts(db, { kinds: [p.kind], limit: 5 }))
@@ -65,6 +68,15 @@ export default async function ProductPage({ params }: Props) {
       highPrice: (Math.max(...prices) / 100).toFixed(2),
       availability: anyInStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
     },
+    ...(reviews.count
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: reviews.average.toFixed(1),
+            reviewCount: reviews.count,
+          },
+        }
+      : {}),
   };
 
   return (
@@ -158,6 +170,8 @@ export default async function ProductPage({ params }: Props) {
           </section>
         ) : null}
       </div>
+
+      <ReviewsSection data={reviews} />
 
       {related.length ? (
         <section className="mt-24">

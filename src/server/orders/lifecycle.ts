@@ -182,6 +182,11 @@ export async function markOrderPaid(
         .onConflictDoNothing();
     }
   }
+  if (o.quoteRequestId)
+    await db
+      .update(T.quoteRequests)
+      .set({ status: "accepted", updatedAt: now })
+      .where(eq(T.quoteRequests.id, o.quoteRequestId));
   if (o.customerId) {
     await db
       .update(T.customers)
