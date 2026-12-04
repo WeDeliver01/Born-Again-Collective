@@ -1,10 +1,12 @@
 import { and, desc, gte, lte, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
-import { getAdmin } from "@/server/auth/admin";
+import { audit } from "@/server/audit";
+import { actorFor, getAdmin } from "@/server/auth/admin";
 import { toCsv } from "@/server/catalog/csv";
 
 export async function GET(req: Request) {
-  if (!(await getAdmin())) return new Response("Not found", { status: 404 });
+  const admin = await getAdmin();
+  if (!admin) return new Response("Not found", { status: 404 });
   const url = new URL(req.url);
   const where: SQL[] = [];
   const from = url.searchParams.get("from");
@@ -60,6 +62,12 @@ export async function GET(req: Request) {
       o.couponCode ?? "",
     ]),
   ]);
+  // Personal data leaving the system: record who took it and with which filters.
+  await audit(getDb(), await actorFor(admin), {
+    action: "orders.export",
+    entityType: "order",
+    after: { rows: rows.length, filters: Object.fromEntries(url.searchParams) },
+  });
   return new Response(`﻿${csv}`, {
     headers: {
       "content-type": "text/csv; charset=utf-8",

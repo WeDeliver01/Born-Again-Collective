@@ -45,8 +45,8 @@ export function toCsv(rows: (string | number | null | undefined)[][]): string {
       r
         .map((v) => {
           const s = v === null || v === undefined ? "" : String(v);
-          return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s)
-            ? `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`
+          return /[",\n\r]/.test(s) || /^[=+\-@\t\r]/.test(s)
+            ? `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`
             : s;
         })
         .join(","),

@@ -48,7 +48,7 @@ export function FilterBar({
                 "rounded-full border px-3 py-1 text-[13px] transition",
                 params.size === s ? "border-ink bg-ink text-paper" : "border-line hover:border-ink",
               )}
-              aria-pressed={params.size === s}
+              aria-current={params.size === s ? "true" : undefined}
             >
               {s}
             </Link>

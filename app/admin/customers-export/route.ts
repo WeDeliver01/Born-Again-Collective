@@ -1,10 +1,12 @@
 import { getDb, schema } from "@/db/client";
-import { getAdmin } from "@/server/auth/admin";
+import { audit } from "@/server/audit";
+import { actorFor, getAdmin } from "@/server/auth/admin";
 import { toCsv } from "@/server/catalog/csv";
 import { customerQuery } from "@/server/customers/admin-query";
 
 export async function GET(req: Request) {
-  if (!(await getAdmin())) return new Response("Not found", { status: 404 });
+  const admin = await getAdmin();
+  if (!admin) return new Response("Not found", { status: 404 });
   const url = new URL(req.url);
   const { where, orderBy } = customerQuery(Object.fromEntries(url.searchParams));
   const rows = await getDb()
@@ -39,6 +41,12 @@ export async function GET(req: Request) {
       c.createdAt.toISOString(),
     ]),
   ]);
+  // Personal data leaving the system: record who took it and with which filters.
+  await audit(getDb(), await actorFor(admin), {
+    action: "customers.export",
+    entityType: "customer",
+    after: { rows: rows.length, filters: Object.fromEntries(url.searchParams) },
+  });
   return new Response(`﻿${csv}`, {
     headers: {
       "content-type": "text/csv; charset=utf-8",

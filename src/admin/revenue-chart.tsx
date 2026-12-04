@@ -47,10 +47,11 @@ export function RevenueChart({ data }: { data: Day[] }) {
   return (
     <div>
       <div className="relative">
+        {/* biome-ignore lint/a11y/useSemanticElements: an SVG cannot be a fieldset; a group, not an image, because each day inside is focusable */}
         <svg
           viewBox={`0 0 ${W} ${H}`}
           className="block h-auto w-full"
-          role="img"
+          role="group"
           aria-label={`Net sales per day for the last ${data.length} days. The table below lists each day.`}
           onPointerLeave={() => setActive(null)}
         >

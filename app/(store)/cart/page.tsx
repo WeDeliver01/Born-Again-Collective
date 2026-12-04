@@ -38,8 +38,11 @@ export default async function CartPage() {
             const lineTotal = l.lineTotalCents + children.reduce((s, c) => s + c.lineTotalCents, 0);
             return (
               <li key={l.id} className="flex gap-5 py-6">
+                {/* Same destination as the title link beside it, so it is skipped by keyboard and screen readers. */}
                 <Link
                   href={`/products/${l.productSlug}`}
+                  tabIndex={-1}
+                  aria-hidden="true"
                   className="h-32 w-24 shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-mist"
                 >
                   {l.image ? (

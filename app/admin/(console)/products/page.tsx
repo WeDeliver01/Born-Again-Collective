@@ -73,7 +73,7 @@ export default async function ProductsPage({
       />
       <form className="mb-4 flex flex-wrap gap-3">
         <Input name="q" defaultValue={sp.q} placeholder="Search title or SKU" className="max-w-xs" />
-        <Select name="kind" defaultValue={sp.kind ?? ""} className="max-w-48">
+        <Select name="kind" defaultValue={sp.kind ?? ""} className="max-w-48" aria-label="Product type">
           <option value="">All types</option>
           {Object.entries(KIND_LABELS).map(([k, v]) => (
             <option key={k} value={k}>
@@ -81,7 +81,7 @@ export default async function ProductsPage({
             </option>
           ))}
         </Select>
-        <Select name="status" defaultValue={sp.status ?? ""} className="max-w-40">
+        <Select name="status" defaultValue={sp.status ?? ""} className="max-w-40" aria-label="Status">
           <option value="">Any status</option>
           <option value="active">Active</option>
           <option value="draft">Draft</option>
