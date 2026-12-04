@@ -12,7 +12,7 @@ const MAX_BYTES = 15 * 1024 * 1024;
 const ACCEPTED = new Set(["image/jpeg", "image/png", "image/webp", "image/avif", "image/heic", "image/heif"]);
 
 export function mediaDir(): string {
-  return resolve(process.env.MEDIA_DIR ?? "storage/media");
+  return resolve(/*turbopackIgnore: true*/ process.env.MEDIA_DIR ?? "storage/media");
 }
 
 export function mediaFileName(id: string, width: number): string {

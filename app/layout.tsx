@@ -7,6 +7,12 @@ export const metadata: Metadata = {
   description: "Christian apparel, baptism shirts and gift boxes.",
 };
 
+/**
+ * Every page reads live data (prices, stock, settings, theme), and the Docker build has no
+ * database, so nothing is pre-rendered at build time.
+ */
+export const dynamic = "force-dynamic";
+
 export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
