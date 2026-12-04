@@ -11,6 +11,7 @@ import {
   markIntegrationResult,
   saveIntegration,
 } from "@/server/integrations/service";
+import { logger } from "@/server/logger";
 import { orderUrl } from "@/server/orders/context";
 import { addOrderEvent } from "@/server/orders/events";
 import { markOrderPaid } from "@/server/orders/lifecycle";
@@ -34,6 +35,8 @@ import { registerWebhookSource, WebhookRejected, webhookUrl } from "./webhooks";
  * - POST /api/webhooks to register our endpoint, which returns the signing secret
  */
 export const YOCO_API = "https://payments.yoco.com/api";
+/** The name our webhook is registered under at Yoco. */
+const WEBHOOK_NAME = "born-again-collective";
 const SIGNATURE_WINDOW_SECONDS = 300;
 
 interface YocoCheckout {
@@ -289,7 +292,7 @@ export async function registerYocoWebhook(db: DbOrTx, actor: Actor): Promise<str
     method: "POST",
     url: `${YOCO_API}/webhooks`,
     headers: { authorization: `Bearer ${creds.config.secretKey}` },
-    body: { name: "born-again-collective", url },
+    body: { name: WEBHOOK_NAME, url },
   });
   if (!res.ok || !res.data?.secret) {
     const why = res.data?.message ?? `HTTP ${res.status}`;
@@ -309,5 +312,45 @@ export async function registerYocoWebhook(db: DbOrTx, actor: Actor): Promise<str
     entityId: "yoco",
     after: { url, webhookId: res.data.id ?? null },
   });
+  await removeOldYocoWebhooks(db, creds.config.secretKey, res.data.id);
   return url;
+}
+
+/**
+ * After a new registration (for example when the store moves to its real domain), remove our earlier
+ * registrations so Yoco stops posting to the old address with a secret we no longer hold. Only
+ * entries with our name are touched. Best effort: the new webhook already works if this fails.
+ */
+async function removeOldYocoWebhooks(db: DbOrTx, secretKey: string, keepId: string | undefined) {
+  if (!keepId) return;
+  const auth = { authorization: `Bearer ${secretKey}` };
+  try {
+    const list = await callApi<unknown>(db, {
+      integration: "yoco",
+      operation: "list_webhooks",
+      method: "GET",
+      url: `${YOCO_API}/webhooks`,
+      headers: auth,
+    });
+    if (!list.ok) return;
+    const d = list.data as { subscriptions?: unknown; data?: unknown } | unknown[] | null;
+    const items = (Array.isArray(d) ? d : (d?.subscriptions ?? d?.data ?? [])) as {
+      id?: string;
+      name?: string;
+    }[];
+    if (!Array.isArray(items)) return;
+    for (const w of items) {
+      if (!w?.id || w.id === keepId || w.name !== WEBHOOK_NAME) continue;
+      const del = await callApi(db, {
+        integration: "yoco",
+        operation: "delete_webhook",
+        method: "DELETE",
+        url: `${YOCO_API}/webhooks/${encodeURIComponent(w.id)}`,
+        headers: auth,
+      });
+      if (!del.ok) logger.warn({ webhookId: w.id, status: del.status }, "old Yoco webhook not removed");
+    }
+  } catch (err) {
+    logger.warn({ err }, "could not tidy old Yoco webhooks");
+  }
 }

@@ -36,6 +36,7 @@ Fill in `.env`:
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase > Settings > API Keys > Publishable key                                                                                       |
 | `DATABASE_URL`                         | Supabase > Connect > Session pooler connection string (port 5432), with your database password                                         |
 | `APP_ENCRYPTION_KEY`                   | Run `openssl rand -base64 32` once. **Store a copy offline.** Without it, saved integration keys cannot be read and must be re-entered |
+| `SITE_INDEXING`                        | `off` while the store runs on a temporary address (search engines told to stay away). `on` or absent for the real domain               |
 | `WEB_PORT`                             | Optional. Local port for the web container, default 3100                                                                               |
 
 Then:
@@ -52,6 +53,19 @@ The web container listens on `127.0.0.1:3100`. Add a site in the server's existi
 `proxy_pass http://127.0.0.1:3100;` server block) and issue the TLS certificate there.
 If Cloudflare is in front, set SSL to _Full (strict)_.
 
+The proxy must pass the original host name and the real client address. Without the host name,
+every form on the site fails with an "invalid origin" error. CloudPanel's reverse proxy template
+already sends these; on plain nginx the `location /` block needs:
+
+```nginx
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-Host $host;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+client_max_body_size 40m;
+```
+
 The proxy must pass the real client address in `X-Real-IP`. BobPay payment notifications are
 accepted only from BobPay's published address, so without this header every BobPay payment is
 rejected. CloudPanel and most nginx templates already do this; check for these lines in the site's
@@ -65,6 +79,57 @@ proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 If Cloudflare proxies the domain, `$remote_addr` is a Cloudflare address. Either set the BobPay
 notification URL to bypass Cloudflare, or enable nginx's `real_ip` module with Cloudflare's ranges
 and `real_ip_header CF-Connecting-IP;` so `$remote_addr` is the true sender.
+
+### Running on a temporary address first
+
+The store can run on a temporary address (for example `shop.operandis.co.za`) until the real
+domain is connected. Nothing in the code names a domain: everything follows `APP_URL`.
+
+1. **DNS**: an `A` record for the temporary host pointing at the VPS IP.
+2. **Reverse proxy**: a site for the temporary host forwarding to `http://127.0.0.1:3100`, with a
+   TLS certificate (see above).
+3. **`.env`**:
+
+   ```bash
+   APP_URL=https://shop.operandis.co.za
+   SITE_INDEXING=off
+   ```
+
+   `SITE_INDEXING=off` makes `robots.txt` block all crawlers and adds `X-Robots-Tag: noindex` to
+   every response, so search engines do not list the temporary address.
+4. `./scripts/deploy.sh`.
+5. **Supabase > Authentication > URL Configuration**: Site URL is the temporary address; add
+   `https://shop.operandis.co.za/**` to Redirect URLs.
+6. **Admin > Integrations**: press _Register with Yoco_; set The Courier Guy and WhatsApp
+   notification URLs from the cards (they show the temporary address).
+
+The site is fully live on the temporary address: real payments, real emails. Links in emails sent
+from it point at the temporary address.
+
+### Moving to the real domain
+
+1. DNS for the real domain points at the VPS; add a reverse proxy site for it with TLS.
+2. `.env`: `APP_URL=https://the-real-domain`, and `SITE_INDEXING=on` (or delete the line).
+3. `./scripts/deploy.sh`.
+4. Supabase URL Configuration: Site URL becomes the real domain; add `https://the-real-domain/**`
+   to Redirect URLs. Keep the temporary entry for a week, then remove it.
+5. **Admin > Integrations > Yoco**: press _Register with Yoco_ again. This registers the new
+   address and removes the old registration.
+6. Update the notification URL in ShipLogic and in the Meta app (WhatsApp) to the one now shown
+   on each card.
+7. Change the temporary site in the reverse proxy to send visitors to the real domain, so links in
+   emails already sent keep working. In CloudPanel, replace its vhost `location /` with, or on plain
+   nginx use:
+
+   ```nginx
+   location / { return 301 https://the-real-domain$request_uri; }
+   ```
+
+   Do this after steps 5 and 6, so no payment notification is still addressed to the old host.
+   Reminder and review links carry their own signature, so they keep working on the new domain.
+   Sign-ins and bags are tied to the address, so anyone signed in on the temporary address signs in
+   again, and a bag left there comes back through its reminder link.
+8. Run the smoke test against the real domain (see below).
 
 ### Payment gateways
 

@@ -14,6 +14,8 @@ const schema = z.object({
   APP_ENCRYPTION_KEY: z.string().min(1),
   /** Comma-separated earlier master keys, kept only while credentials are re-encrypted. */
   APP_ENCRYPTION_KEYS_PREVIOUS: z.string().optional(),
+  /** "off" while the store runs on a temporary address: robots.txt blocks crawlers and every response says noindex. */
+  SITE_INDEXING: z.enum(["on", "off"]).default("on"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
   SENTRY_DSN: z.string().optional(),
 });

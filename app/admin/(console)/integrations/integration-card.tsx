@@ -177,7 +177,8 @@ export function IntegrationCard({
                   </Button>
                   <span className="text-[13px] text-muted">
                     Saves the secret key first, then this registers the URL and stores the signing secret Yoco
-                    returns.
+                    returns. Press it again whenever the store's web address changes; the old registration is
+                    removed.
                   </span>
                 </div>
               ) : def.key === "whatsapp" ? (

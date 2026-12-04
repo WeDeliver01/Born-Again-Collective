@@ -11,6 +11,9 @@ the detail behind each one.
 - [ ] The proxy sends `X-Real-IP` (needed for BobPay). With Cloudflare in front, its real IP
       setup is done (runbook, "Point the domain at it").
 - [ ] `curl -sI https://your-domain` shows `content-security-policy` and `strict-transport-security`.
+- [ ] On the real domain, `SITE_INDEXING` is `on` (or absent) and `https://your-domain/robots.txt`
+      lists a sitemap. On a temporary address it is `off` (runbook, "Running on a temporary address
+      first").
 
 ## 2. Supabase
 

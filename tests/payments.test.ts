@@ -5,13 +5,13 @@ import { schema } from "@/db/client";
 import { resetEnvCache } from "@/env";
 import { addToCart, ensureCart, loadCart } from "@/server/cart/service";
 import { resetKeyringCache } from "@/server/crypto/secretbox";
-import { saveIntegration } from "@/server/integrations/service";
+import { getStoredCredentials, saveIntegration } from "@/server/integrations/service";
 import { type CreatedOrder, createOrderFromCart } from "@/server/orders/create";
 import { bobPaySignature, bobPayStatus } from "@/server/payments/bobpay";
 import { refundOrder } from "@/server/payments/refunds";
 import { startPayment } from "@/server/payments/start";
 import { processInbox, receiveWebhook } from "@/server/payments/webhooks";
-import { verifyYocoSignature } from "@/server/payments/yoco";
+import { registerYocoWebhook, verifyYocoSignature } from "@/server/payments/yoco";
 import { updateSetting } from "@/server/settings/service";
 import { getDeliveryOptions } from "@/server/shipping/options";
 import { COMMERCE_TABLES, makeTee } from "./fixtures";
@@ -269,6 +269,42 @@ describe("payments", () => {
     const replay = await processInbox(db, row!.id, { replay: true });
     expect(replay.status).toBe("processed");
     expect((await orderRow(order.orderId)).paymentStatus).toBe("paid");
+  });
+
+  it("registers the Yoco webhook at APP_URL and removes our older registrations", async () => {
+    await enableYoco();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ id: "wh_new", secret: "whsec_bmV3LXNlY3JldA==" }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          subscriptions: [
+            { id: "wh_old", name: "born-again-collective", url: "https://old.example/api/webhooks/yoco" },
+            { id: "wh_new", name: "born-again-collective", url: "https://shop.example/api/webhooks/yoco" },
+            { id: "wh_other", name: "someone-else", url: "https://other.example/hook" },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({}));
+    const url = await registerYocoWebhook(db, actor);
+    expect(url).toBe("https://shop.example/api/webhooks/yoco");
+    const calls = fetchMock.mock.calls.map((c: unknown[]) => [(c[1] as RequestInit).method, c[0]]);
+    expect(calls).toEqual([
+      ["POST", "https://payments.yoco.com/api/webhooks"],
+      ["GET", "https://payments.yoco.com/api/webhooks"],
+      ["DELETE", "https://payments.yoco.com/api/webhooks/wh_old"],
+    ]);
+    const creds = await getStoredCredentials(db, "yoco");
+    expect(creds?.config.webhookSecret).toBe("whsec_bmV3LXNlY3JldA==");
+  });
+
+  it("keeps a new Yoco webhook when tidying old ones fails", async () => {
+    await enableYoco();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ id: "wh_new", secret: "whsec_bmV3LXNlY3JldA==" }))
+      .mockRejectedValueOnce(new Error("network down"));
+    await expect(registerYocoWebhook(db, actor)).resolves.toBe("https://shop.example/api/webhooks/yoco");
+    const creds = await getStoredCredentials(db, "yoco");
+    expect(creds?.config.webhookSecret).toBe("whsec_bmV3LXNlY3JldA==");
   });
 
   it("creates a BobPay link and trusts notifications only from BobPay, confirmed by BobPay", async () => {

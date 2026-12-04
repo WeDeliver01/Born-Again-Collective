@@ -441,8 +441,9 @@ storefront, accessibility and security headers without placing an order.
 
 The server environment holds only: `APP_URL`, `NEXT_PUBLIC_SUPABASE_URL`,
 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `DATABASE_URL`, `APP_ENCRYPTION_KEY` (and
-`APP_ENCRYPTION_KEYS_PREVIOUS` while rotating), optionally `LOG_LEVEL`, `SENTRY_DSN` and
-`WEB_PORT`. Everything else is in the admin.
+`APP_ENCRYPTION_KEYS_PREVIOUS` while rotating), optionally `LOG_LEVEL`, `SENTRY_DSN`,
+`SITE_INDEXING` (`off` on a temporary address: robots.txt blocks crawlers and every response
+carries `X-Robots-Tag: noindex`) and `WEB_PORT`. Everything else is in the admin.
 
 ---
 
