@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
-  const [{ profile, collections, theme, menus, announcement, logo, logoHeight }, bagCount] =
+  const [{ profile, collections, theme, menus, announcement, logo, logoHeight, trust }, bagCount] =
     await Promise.all([getStoreChrome(), getBagCount()]);
   const builtIn = defaultMenus(collections);
   const header = menus.header ?? builtIn.header;
@@ -67,6 +67,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
           phone={profile.supportPhone}
           shopLinks={footerShop}
           infoLinks={footerHelp}
+          trust={trust}
         />
       </div>
     </BagProvider>

@@ -1,18 +1,21 @@
 import "server-only";
 import { inArray } from "drizzle-orm";
 import { cache } from "react";
+import { type PageSection, SECTIONS } from "@/content/sections";
 import { getDb, schema } from "@/db/client";
 import { cached } from "@/server/cache";
 import { listCollections } from "@/server/catalog/queries";
+import { publishedHome } from "@/server/content/pages";
 import { currentAnnouncement, getMenus } from "@/server/content/site";
 import { getSetting } from "@/server/settings/service";
 import { HEX } from "@/ui/contrast";
+import type { TrustPoint } from "./trust";
 
 /** Data every storefront page needs: store details, navigation, theme. Cached per request. */
 export const getStoreChrome = cache(() =>
   cached(
     "store:chrome",
-    ["settings", "collections", "collection_products", "media", "navigation_menus", "announcements"],
+    ["settings", "collections", "collection_products", "media", "navigation_menus", "announcements", "pages"],
     // Short, because announcements start and end on a schedule.
     30_000,
     loadChrome,
@@ -21,14 +24,25 @@ export const getStoreChrome = cache(() =>
 
 async function loadChrome() {
   const db = getDb();
-  const [profile, collections, theme, brand, menus, announcement] = await Promise.all([
+  const [profile, collections, theme, brand, menus, announcement, home] = await Promise.all([
     getSetting(db, "store.profile"),
     listCollections(db),
     getSetting(db, "design.theme"),
     getSetting(db, "design.brand"),
     getMenus(db),
     currentAnnouncement(db),
+    publishedHome(db),
   ]);
+  // The footer's trust points come from the home page's Trust bar section, edited in Design.
+  // Before the home page is built in Design, the section's defaults are shown.
+  const trustSection = home?.published
+    ? (home.published as PageSection[]).find((x) => x.type === "trust_bar" && !x.hidden)
+    : undefined;
+  const trust: TrustPoint[] = home?.published
+    ? trustSection
+      ? ((trustSection.settings as { items?: TrustPoint[] }).items ?? [])
+      : []
+    : SECTIONS.trust_bar.defaults.items;
   const ids = [brand.logoMediaId, brand.faviconMediaId].filter(Boolean);
   const media = ids.length ? await db.select().from(schema.media).where(inArray(schema.media.id, ids)) : [];
   const pick = (id: string) => (id ? (media.find((m) => m.id === id) ?? null) : null);
@@ -41,6 +55,7 @@ async function loadChrome() {
     logo: pick(brand.logoMediaId),
     logoHeight: brand.logoHeight,
     favicon: pick(brand.faviconMediaId),
+    trust,
   };
 }
 

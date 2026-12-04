@@ -243,15 +243,25 @@ export const SECTIONS = {
       heading: "Getting baptised?",
       body: "Mark the day with a shirt made for you: your name, your date and the verse that brought you here.",
       buttonLabel: "Personalise a baptism shirt",
-      buttonHref: "/collections/baptism",
+      buttonHref: "",
       imageId: "",
     },
     fields: [
       { key: "heading", label: "Heading", type: "text", max: 120 },
       { key: "body", label: "Text", type: "textarea", rows: 3, max: 600 },
       { key: "buttonLabel", label: "Button", type: "text", max: 40 },
-      { key: "buttonHref", label: "Button link", type: "url" },
-      { key: "imageId", label: "Photo (optional)", type: "image" },
+      {
+        key: "buttonHref",
+        label: "Button link",
+        type: "url",
+        help: "Leave blank to go to the baptism shirt on sale (or the baptism collection when there are several).",
+      },
+      {
+        key: "imageId",
+        label: "Photo (optional)",
+        type: "image",
+        help: "Leave blank to use the baptism shirt's own photo.",
+      },
     ],
   }),
   gift_boxes: def({
@@ -309,7 +319,8 @@ export const SECTIONS = {
   }),
   trust_bar: def({
     label: "Trust bar",
-    description: "Short reassurances in a row: delivery, secure payment, returns.",
+    description:
+      "Short reassurances (delivery, secure payment, returns) shown along the top of the footer on every page. Set them on the home page.",
     schema: z.object({
       items: z
         .array(z.object({ icon: z.enum(TRUST_ICONS), title: text(40).min(1, "Required"), text: text(120) }))

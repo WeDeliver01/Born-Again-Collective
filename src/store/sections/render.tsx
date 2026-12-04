@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { Cross, Gift, Heart, Lock, Mail, MessageCircle, Phone, RefreshCw, Star, Truck } from "lucide-react";
+import { Cross, Heart, Mail, MessageCircle, Phone } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
@@ -279,8 +279,30 @@ function Verse({ s }: Props<"verse">) {
   );
 }
 
-function BaptismCta({ s, media }: Props<"baptism_cta">) {
-  const img = s.imageId ? media.get(s.imageId) : undefined;
+/** The link the section shipped with before it found the live shirts itself. */
+const LEGACY_BAPTISM_HREF = "/collections/baptism";
+
+/**
+ * Where "Personalise a baptism shirt" goes. A link set in Design wins. Otherwise it follows what
+ * is live: the shirt itself when there is one, the baptism collection (or a search) when there
+ * are several. Null when nothing is on sale.
+ */
+async function baptismLink(set: string, live: { slug: string }[]): Promise<string | null> {
+  const custom = set.trim();
+  if (custom && custom !== LEGACY_BAPTISM_HREF) return custom;
+  if (!live.length) return null;
+  if (live.length === 1) return `/products/${live[0]!.slug}`;
+  const collection = (await listCollections(getDb())).find((c) => c.slug === "baptism");
+  return collection ? LEGACY_BAPTISM_HREF : "/search?q=baptism";
+}
+
+async function BaptismCta({ s, media }: Props<"baptism_cta">) {
+  const live = await listProducts(getDb(), { kinds: ["baptism"], limit: 12 });
+  const href = await baptismLink(s.buttonHref, live);
+  // Nothing to sell and nowhere chosen to send people: leave the section out.
+  if (!href) return null;
+  // A photo chosen in Design wins; otherwise the live shirt's own photo.
+  const img = (s.imageId ? media.get(s.imageId) : undefined) ?? live.find((p) => p.image)?.image ?? undefined;
   return (
     <section className={wrap}>
       <div className="grid grid-cols-1 overflow-hidden rounded-[var(--radius-xl)] bg-ink text-paper lg:grid-cols-2">
@@ -289,15 +311,22 @@ function BaptismCta({ s, media }: Props<"baptism_cta">) {
           <h2 className="mt-4 font-display text-4xl font-medium sm:text-5xl">{s.heading}</h2>
           {s.body ? <p className="mt-6 max-w-md text-[16px] text-paper/80">{s.body}</p> : null}
           <div className="mt-8">
-            <Btn href={s.buttonHref} label={s.buttonLabel} variant="gold" />
+            <Btn href={href} label={s.buttonLabel} variant="gold" />
           </div>
         </div>
         {img ? (
-          <Img
-            m={img}
-            sizes="(min-width: 1024px) 50vw, 100vw"
-            className="h-full min-h-72 w-full object-cover"
-          />
+          <Link
+            href={href}
+            tabIndex={-1}
+            aria-hidden="true"
+            className="relative block aspect-[4/3] overflow-hidden lg:aspect-auto lg:min-h-[26rem]"
+          >
+            <Img
+              m={img}
+              sizes="(min-width: 1024px) 50vw, 100vw"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          </Link>
         ) : (
           <div className="hidden items-center justify-center border-l border-paper/10 lg:flex" aria-hidden>
             <Cross size={120} strokeWidth={0.6} className="text-gold" />
@@ -373,51 +402,9 @@ async function Testimonials({ s }: Props<"testimonials">) {
   );
 }
 
-const ICONS = {
-  truck: Truck,
-  lock: Lock,
-  gift: Gift,
-  heart: Heart,
-  refresh: RefreshCw,
-  cross: Cross,
-  star: Star,
-  message: MessageCircle,
-};
-
-function TrustBar({ s }: Props<"trust_bar">) {
-  const dark = s.tone === "ink";
-  return (
-    <section className={cn(TONE[s.tone], "py-14")}>
-      <ul
-        className={cn(
-          wrap,
-          "grid gap-8 sm:grid-cols-2",
-          s.items.length >= 3 && "lg:grid-cols-3",
-          s.items.length === 4 && "lg:grid-cols-4",
-        )}
-      >
-        {s.items.map((t) => {
-          const Icon = ICONS[t.icon];
-          return (
-            <li key={t.title} className="flex gap-4">
-              <Icon
-                size={22}
-                strokeWidth={1.5}
-                className={cn("mt-0.5 shrink-0", dark ? "text-gold" : "text-gold-deep")}
-                aria-hidden
-              />
-              <div>
-                <p className="font-medium">{t.title}</p>
-                {t.text ? (
-                  <p className={cn("mt-1 text-[14px]", dark ? "text-paper/70" : "text-muted")}>{t.text}</p>
-                ) : null}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
+/** The trust bar is shown along the top of the footer on every page (src/store/footer.tsx). */
+function TrustBar(_: Props<"trust_bar">) {
+  return null;
 }
 
 function Text({ s, first }: Props<"rich_text">) {
