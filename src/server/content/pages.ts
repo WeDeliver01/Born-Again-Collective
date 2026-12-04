@@ -3,9 +3,10 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { validateSections } from "@/content/sections";
-import { type DbOrTx, schema } from "@/db/client";
+import { type Db, type DbOrTx, schema } from "@/db/client";
 import type { Section } from "@/db/schema/content";
 import { type Actor, audit } from "@/server/audit";
+import { viaCache } from "@/server/cache";
 import { slugify } from "@/server/catalog/slug";
 import { UserError } from "@/server/errors";
 import { DEFAULT_PAGES, STARTER_ACTOR } from "./defaults";
@@ -51,6 +52,15 @@ export async function ensureDefaultPages(db: DbOrTx) {
   }
 }
 
+let defaultsChecked = false;
+
+/** ensureDefaultPages, at most once per process (the admin Pages list calls it on every visit). */
+export async function ensureDefaultPagesOnce(db: Db) {
+  if (defaultsChecked) return;
+  await db.transaction((tx) => ensureDefaultPages(tx));
+  defaultsChecked = true;
+}
+
 export async function listPages(db: DbOrTx) {
   const pages = await db.select().from(T.pages).orderBy(asc(T.pages.kind), asc(T.pages.title));
   const latest = pages.length
@@ -80,7 +90,7 @@ export async function getPage(db: DbOrTx, id: string) {
   return p ?? null;
 }
 
-export async function publishedPageBySlug(db: DbOrTx, slug: string) {
+async function loadPublishedPage(db: DbOrTx, slug: string) {
   const [p] = await db
     .select()
     .from(T.pages)
@@ -88,7 +98,7 @@ export async function publishedPageBySlug(db: DbOrTx, slug: string) {
   return p ?? null;
 }
 
-export async function publishedHome(db: DbOrTx) {
+async function loadPublishedHome(db: DbOrTx) {
   const [p] = await db
     .select()
     .from(T.pages)
@@ -301,3 +311,11 @@ export const draftDiffers = (p: { draft: unknown; published: unknown }) =>
   canonical(p.draft) !== canonical(p.published);
 
 export const pagePath = (p: { kind: string; slug: string }) => (p.kind === "home" ? "/" : `/pages/${p.slug}`);
+
+export function publishedPageBySlug(db: DbOrTx, slug: string) {
+  return viaCache(db, `pages:slug:${slug}`, ["pages"], 60_000, () => loadPublishedPage(db, slug));
+}
+
+export function publishedHome(db: DbOrTx) {
+  return viaCache(db, "pages:home", ["pages"], 60_000, () => loadPublishedHome(db));
+}

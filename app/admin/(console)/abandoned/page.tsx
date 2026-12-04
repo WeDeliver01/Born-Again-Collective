@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getDb } from "@/db/client";
-import { getIntegrationView } from "@/server/integrations/service";
+import { listIntegrationViews } from "@/server/integrations/service";
 import { whatsappReady } from "@/server/messaging/whatsapp";
 import { type CartFilter, listAbandonedCarts, recoveryOverview } from "@/server/recovery/service";
 import { getSetting } from "@/server/settings/service";
@@ -34,14 +34,15 @@ export default async function AbandonedBags({
   const sp = await searchParams;
   const filter = FILTERS.find((f) => f.value === sp.filter)?.value ?? "open";
   const db = getDb();
-  const [overview, rows, rules, whatsapp, resend, smtp] = await Promise.all([
+  const [overview, rows, rules, whatsapp, views] = await Promise.all([
     recoveryOverview(db, 30),
     listAbandonedCarts(db, filter),
     getSetting(db, "recovery.abandoned_cart"),
     whatsappReady(db, "abandoned_cart"),
-    getIntegrationView(db, "resend"),
-    getIntegrationView(db, "smtp"),
+    listIntegrationViews(db),
   ]);
+  const resend = views.find((v) => v.key === "resend")!;
+  const smtp = views.find((v) => v.key === "smtp")!;
   const emailReady = (resend.enabled && resend.configured) || (smtp.enabled && smtp.configured);
   const rate = overview.reminded ? Math.round((overview.recovered / overview.reminded) * 100) : 0;
   const plan = [

@@ -30,20 +30,22 @@ export default async function Inventory({
   ];
   if (q) conds.push(or(ilike(T.products.title, `%${q}%`), ilike(T.variants.sku, `%${q}%`))!);
   if (low) conds.push(sql`${T.variants.onHand} - ${T.variants.reserved} <= ${threshold}`);
-  const rows = await db
-    .select({ v: T.variants, productTitle: T.products.title, productId: T.products.id, threshold })
-    .from(T.variants)
-    .innerJoin(T.products, eq(T.products.id, T.variants.productId))
-    .where(and(...conds))
-    .orderBy(asc(T.products.title), asc(T.variants.position))
-    .limit(300);
-  const movements = await db
-    .select({ m: T.inventoryMovements, sku: T.variants.sku, productTitle: T.products.title })
-    .from(T.inventoryMovements)
-    .innerJoin(T.variants, eq(T.variants.id, T.inventoryMovements.variantId))
-    .innerJoin(T.products, eq(T.products.id, T.variants.productId))
-    .orderBy(desc(T.inventoryMovements.createdAt))
-    .limit(50);
+  const [rows, movements] = await Promise.all([
+    db
+      .select({ v: T.variants, productTitle: T.products.title, productId: T.products.id, threshold })
+      .from(T.variants)
+      .innerJoin(T.products, eq(T.products.id, T.variants.productId))
+      .where(and(...conds))
+      .orderBy(asc(T.products.title), asc(T.variants.position))
+      .limit(300),
+    db
+      .select({ m: T.inventoryMovements, sku: T.variants.sku, productTitle: T.products.title })
+      .from(T.inventoryMovements)
+      .innerJoin(T.variants, eq(T.variants.id, T.inventoryMovements.variantId))
+      .innerJoin(T.products, eq(T.products.id, T.variants.productId))
+      .orderBy(desc(T.inventoryMovements.createdAt))
+      .limit(50),
+  ]);
 
   return (
     <>

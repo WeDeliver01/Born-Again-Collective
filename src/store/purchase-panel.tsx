@@ -6,7 +6,8 @@ import { type ReactNode, useActionState, useMemo, useState } from "react";
 import { cn } from "@/ui/cn";
 import { formatMoney } from "@/ui/format";
 import { type MediaRef, mediaSrc, mediaSrcSet } from "@/ui/media";
-import { idleStore } from "./action-state";
+import { idleStore, type StoreState } from "./action-state";
+import { useBag } from "./bag-context";
 import { addToCartAction } from "./cart-actions";
 
 export interface PanelVariant {
@@ -102,7 +103,12 @@ export function PurchasePanel(p: PanelProps) {
   const [date, setDate] = useState("");
   const [message, setMessage] = useState("");
   const [addonQty, setAddonQty] = useState<Record<string, number>>({});
-  const [state, action, pending] = useActionState(addToCartAction, idleStore);
+  const bag = useBag();
+  // The badge counts up as soon as the button is pressed; if the server refuses, it falls back.
+  const [state, action, pending] = useActionState(async (prev: StoreState, form: FormData) => {
+    bag.bump(Number(form.get("quantity")) || 1);
+    return addToCartAction(prev, form);
+  }, idleStore);
 
   const variant = useMemo(
     () =>

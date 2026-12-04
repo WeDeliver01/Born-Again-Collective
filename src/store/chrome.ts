@@ -2,13 +2,24 @@ import "server-only";
 import { inArray } from "drizzle-orm";
 import { cache } from "react";
 import { getDb, schema } from "@/db/client";
+import { cached } from "@/server/cache";
 import { listCollections } from "@/server/catalog/queries";
 import { currentAnnouncement, getMenus } from "@/server/content/site";
 import { getSetting } from "@/server/settings/service";
 import { HEX } from "@/ui/contrast";
 
 /** Data every storefront page needs: store details, navigation, theme. Cached per request. */
-export const getStoreChrome = cache(async () => {
+export const getStoreChrome = cache(() =>
+  cached(
+    "store:chrome",
+    ["settings", "collections", "collection_products", "media", "navigation_menus", "announcements"],
+    // Short, because announcements start and end on a schedule.
+    30_000,
+    loadChrome,
+  ),
+);
+
+async function loadChrome() {
   const db = getDb();
   const [profile, collections, theme, brand, menus, announcement] = await Promise.all([
     getSetting(db, "store.profile"),
@@ -31,7 +42,7 @@ export const getStoreChrome = cache(async () => {
     logoHeight: brand.logoHeight,
     favicon: pick(brand.faviconMediaId),
   };
-});
+}
 
 /** The links used until the owner saves a menu in Design, Menus. */
 export function defaultMenus(collections: { slug: string; title: string }[]) {

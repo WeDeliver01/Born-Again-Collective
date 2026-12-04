@@ -6,6 +6,7 @@ import type { PageSection } from "@/content/sections";
 import { getDb } from "@/db/client";
 import { MENU_KEYS, type MenuKey } from "@/db/schema/content";
 import { actorFor, requireAdmin } from "@/server/auth/admin";
+import { invalidateAll } from "@/server/cache";
 import {
   createPage,
   deletePage,
@@ -84,6 +85,7 @@ export async function saveDraftAction(
       const p = await publishPage(tx, actor, id);
       return { token, path: pagePath(p) };
     });
+    invalidateAll();
     if (publish) refreshStore();
     revalidatePath(`/admin/design/pages/${id}`);
     return {
@@ -141,6 +143,7 @@ export async function uploadSectionImageAction(
   if (file.size > 15 * 1024 * 1024) return { ok: false, message: "Images must be 15 MB or smaller." };
   try {
     const m = await getDb().transaction((tx) => saveImage(tx, file, str(form, "alt")));
+    invalidateAll();
     return { ok: true, id: m.id, src: mediaSrc(m, 320) };
   } catch (err) {
     if (err instanceof MediaError || isUserError(err)) return { ok: false, message: err.message };

@@ -7,6 +7,7 @@ import { cache } from "react";
 import { getDb, schema } from "@/db/client";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { Actor } from "@/server/audit";
+import { cached } from "@/server/cache";
 import { type AuthClaims, STEP_UP_MAX_AGE_SECONDS, secondsSinceAuthentication } from "./claims";
 
 export interface AdminSession {
@@ -28,10 +29,7 @@ export const getAdmin = cache(async (): Promise<AdminSession | null> => {
   if (error || !data?.claims?.sub) return null;
   const claims = data.claims as unknown as AuthClaims;
 
-  const [staff] = await getDb()
-    .select()
-    .from(schema.staffMembers)
-    .where(and(eq(schema.staffMembers.userId, claims.sub), eq(schema.staffMembers.active, true)));
+  const staff = await activeStaff(claims.sub);
   if (!staff) return null;
 
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -40,6 +38,17 @@ export const getAdmin = cache(async (): Promise<AdminSession | null> => {
 
   return { userId: staff.userId, email: staff.email, role: staff.role, claims, hasMfa };
 });
+
+/** The active staff row for a user. Cached: revoking access reaches every server process at once. */
+function activeStaff(userId: string) {
+  return cached(`staff:${userId}`, ["staff_members"], 30_000, async () => {
+    const [staff] = await getDb()
+      .select()
+      .from(schema.staffMembers)
+      .where(and(eq(schema.staffMembers.userId, userId), eq(schema.staffMembers.active, true)));
+    return staff ?? null;
+  });
+}
 
 export type AdminState = "admin" | "signed_out" | "needs_code" | "not_staff";
 

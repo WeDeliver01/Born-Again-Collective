@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { runAdmin, str } from "@/admin/action";
 import { getDb } from "@/db/client";
 import { actorFor, requireAdmin } from "@/server/auth/admin";
+import { invalidateAll } from "@/server/cache";
 import { isUserError } from "@/server/errors";
 import { logger } from "@/server/logger";
 import { deleteReview, moderateReview, replyToReview } from "@/server/reviews/service";
@@ -36,6 +37,7 @@ export async function deleteReviewAction(id: string, _: unknown) {
   const actor = await actorFor(admin);
   try {
     const cleanup = await getDb().transaction((tx) => deleteReview(tx, actor, id));
+    invalidateAll();
     await cleanup().catch((err) => logger.warn({ err }, "review photo files not removed"));
   } catch (err) {
     if (isUserError(err)) return { ok: false, message: err.message, at: Date.now() };

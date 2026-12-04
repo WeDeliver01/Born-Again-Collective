@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { FastLink } from "@/ui/fast-link";
 import type { NavLink } from "./header";
 
 export function StoreFooter({
@@ -31,9 +31,9 @@ export function StoreFooter({
           <ul className="mt-4 space-y-2.5 text-[14px]">
             {shopLinks.map((l) => (
               <li key={`${l.href}${l.label}`}>
-                <Link href={l.href} className="hover:underline">
+                <FastLink href={l.href} className="hover:underline">
                   {l.label}
-                </Link>
+                </FastLink>
               </li>
             ))}
           </ul>
@@ -43,9 +43,9 @@ export function StoreFooter({
           <ul className="mt-4 space-y-2.5 text-[14px]">
             {infoLinks.map((l) => (
               <li key={`${l.href}${l.label}`}>
-                <Link href={l.href} className="hover:underline">
+                <FastLink href={l.href} className="hover:underline">
                   {l.label}
-                </Link>
+                </FastLink>
               </li>
             ))}
             {email ? (

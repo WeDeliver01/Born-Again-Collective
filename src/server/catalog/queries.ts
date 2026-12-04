@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
 import { type DbOrTx, schema } from "@/db/client";
+import { CATALOG_TABLES, viaCache } from "@/server/cache";
 import type { MediaRef } from "@/ui/media";
 
 const T = schema;
@@ -34,8 +35,8 @@ export interface ListFilter {
   includeAddons?: boolean;
 }
 
-/** Products a customer may see, as cards. One query for products, one for their variants and images. */
-export async function listProducts(db: DbOrTx, f: ListFilter = {}): Promise<ProductCard[]> {
+/** Loader behind listProducts: one query for products, one for their variants and images. */
+async function loadProducts(db: DbOrTx, f: ListFilter = {}): Promise<ProductCard[]> {
   const where: SQL[] = [eq(T.products.status, "active")];
   if (f.kinds?.length)
     where.push(inArray(T.products.kind, f.kinds as ("standard" | "baptism" | "gift_box" | "addon")[]));
@@ -140,7 +141,7 @@ export async function listProducts(db: DbOrTx, f: ListFilter = {}): Promise<Prod
   return cards;
 }
 
-export async function listCollections(db: DbOrTx) {
+async function loadCollections(db: DbOrTx) {
   const rows = await db
     .select({ c: T.collections, media: T.media })
     .from(T.collections)
@@ -161,7 +162,7 @@ export async function listCollections(db: DbOrTx) {
   }));
 }
 
-export async function getCollectionBySlug(db: DbOrTx, slug: string) {
+async function loadCollectionBySlug(db: DbOrTx, slug: string) {
   const [row] = await db
     .select({ c: T.collections, media: T.media })
     .from(T.collections)
@@ -181,8 +182,8 @@ export async function getCollectionBySlug(db: DbOrTx, slug: string) {
   };
 }
 
-/** The filter that selects a collection's products. Manual collections keep their order. */
-export async function collectionFilter(
+/** Loader behind collectionFilter. */
+async function loadCollectionFilter(
   db: DbOrTx,
   c: { id: string; kind: string; rule: { kinds?: string[]; tags?: string[] } },
 ): Promise<ListFilter> {
@@ -195,7 +196,7 @@ export async function collectionFilter(
   return { productIds: rows.map((r) => r.productId), includeAddons: true };
 }
 
-export async function getProductBySlug(db: DbOrTx, slug: string, opts: { includeDraft?: boolean } = {}) {
+async function loadProductBySlug(db: DbOrTx, slug: string, opts: { includeDraft?: boolean } = {}) {
   const [p] = await db
     .select()
     .from(T.products)
@@ -320,3 +321,40 @@ export async function loadProductDetail(db: DbOrTx, p: typeof T.products.$inferS
 }
 
 export type ProductDetail = NonNullable<Awaited<ReturnType<typeof loadProductDetail>>>;
+
+/** Products a customer may see, as cards. Cached unless it is a search. */
+export async function listProducts(db: DbOrTx, f: ListFilter = {}): Promise<ProductCard[]> {
+  if (f.q?.trim()) return loadProducts(db, f);
+  return viaCache(db, `catalog:list:${JSON.stringify(f)}`, CATALOG_TABLES, 60_000, () => loadProducts(db, f));
+}
+
+export function listCollections(db: DbOrTx) {
+  return viaCache(db, "catalog:collections", CATALOG_TABLES, 60_000, () => loadCollections(db));
+}
+
+export function getCollectionBySlug(db: DbOrTx, slug: string) {
+  return viaCache(db, `catalog:collection:${slug}`, CATALOG_TABLES, 60_000, () =>
+    loadCollectionBySlug(db, slug),
+  );
+}
+
+/** The filter that selects a collection's products. Manual collections keep their order. */
+export function collectionFilter(
+  db: DbOrTx,
+  c: { id: string; kind: string; rule: { kinds?: string[]; tags?: string[] } },
+): Promise<ListFilter> {
+  return viaCache(
+    db,
+    `catalog:collection-filter:${c.id}:${JSON.stringify(c.rule)}:${c.kind}`,
+    CATALOG_TABLES,
+    60_000,
+    () => loadCollectionFilter(db, c),
+  );
+}
+
+export function getProductBySlug(db: DbOrTx, slug: string, opts: { includeDraft?: boolean } = {}) {
+  if (opts.includeDraft) return loadProductBySlug(db, slug, opts);
+  return viaCache(db, `catalog:product:${slug}`, CATALOG_TABLES, 60_000, () =>
+    loadProductBySlug(db, slug, opts),
+  );
+}

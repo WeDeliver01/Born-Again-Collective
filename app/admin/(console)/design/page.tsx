@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ActionForm } from "@/admin/action-form";
 import { DesignTabs } from "@/admin/design-tabs";
 import { getDb } from "@/db/client";
-import { ensureDefaultPages, listPages, pagePath } from "@/server/content/pages";
+import { ensureDefaultPagesOnce, listPages, pagePath } from "@/server/content/pages";
 import { Field, Input } from "@/ui/form";
 import { formatDateTime } from "@/ui/format";
 import { Badge, Card, CardHeader, PageHeader } from "@/ui/surface";
@@ -16,7 +16,7 @@ const KIND = { home: "Home page", policy: "Policy", landing: "Page" } as const;
 
 export default async function DesignPages() {
   const db = getDb();
-  await db.transaction((tx) => ensureDefaultPages(tx));
+  await ensureDefaultPagesOnce(db);
   const pages = await listPages(db);
   return (
     <>

@@ -45,6 +45,9 @@ const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   experimental: {
+    // Going back to a page seen in the last 30 seconds shows it at once instead of asking the
+    // server again. Every action that changes data clears this, so nothing stale is shown after a save.
+    staleTimes: { dynamic: 30, static: 180 },
     // Product photos from phones are large; the server resizes them on upload.
     serverActions: { bodySizeLimit: "40mb" },
     proxyClientMaxBodySize: "40mb",

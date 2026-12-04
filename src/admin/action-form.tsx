@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useActionState, useEffect } from "react";
 import { Button } from "@/ui/button";
 import { cn } from "@/ui/cn";
+import { SubmissionKey, useSubmissionKey } from "@/ui/submission-key";
 import type { ActionState } from "./action";
 
 /**
@@ -31,6 +32,7 @@ export function ActionForm({
 }) {
   const router = useRouter();
   const [state, formAction, pending] = useActionState(action, { ok: false, message: "" });
+  const submissionKey = useSubmissionKey(state);
   useEffect(() => {
     if (state.redirect) router.push(state.redirect);
   }, [state, router]);
@@ -42,6 +44,7 @@ export function ActionForm({
         if (confirm && !window.confirm(confirm)) e.preventDefault();
       }}
     >
+      <SubmissionKey value={submissionKey} />
       <FieldErrorsContext errors={state.fieldErrors} />
       {children}
       {hideSubmit ? null : (

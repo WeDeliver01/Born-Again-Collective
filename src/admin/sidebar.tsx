@@ -21,9 +21,9 @@ import {
   Truck,
   Users,
 } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/ui/cn";
+import { FastLink } from "@/ui/fast-link";
 import { navGroups } from "./nav";
 
 const icons: Record<string, LucideIcon> = {
@@ -81,7 +81,7 @@ export function Sidebar({ email }: { email: string }) {
                 }
                 return (
                   <li key={item.href}>
-                    <Link
+                    <FastLink
                       href={item.href}
                       aria-current={active ? "page" : undefined}
                       className={cn(
@@ -98,7 +98,7 @@ export function Sidebar({ email }: { email: string }) {
                         aria-hidden
                       />
                       {item.label}
-                    </Link>
+                    </FastLink>
                   </li>
                 );
               })}

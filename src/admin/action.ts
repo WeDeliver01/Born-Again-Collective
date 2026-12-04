@@ -3,6 +3,7 @@ import type { Tx } from "@/db/client";
 import { getDb } from "@/db/client";
 import type { Actor } from "@/server/audit";
 import { type AdminSession, actorFor, requireAdmin } from "@/server/auth/admin";
+import { invalidateAll } from "@/server/cache";
 import { isUserError } from "@/server/errors";
 import { logger } from "@/server/logger";
 
@@ -28,6 +29,9 @@ export async function runAdmin(
   const actor = await actorFor(admin);
   try {
     const result = await getDb().transaction((tx) => fn({ tx, actor, admin }));
+    // The page re-renders straight after this; it must show the change, not a cached copy.
+    // Other processes hear about it from the database (see src/server/cache).
+    invalidateAll();
     if (typeof result === "object") return { ...result, at: Date.now() };
     return { ok: true, message: result ?? "Saved.", at: Date.now() };
   } catch (err) {

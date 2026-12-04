@@ -4,6 +4,7 @@ import { z } from "zod";
 import { type DbOrTx, schema } from "@/db/client";
 import { MENU_KEYS, type MenuItem, type MenuKey } from "@/db/schema/content";
 import { type Actor, audit } from "@/server/audit";
+import { viaCache } from "@/server/cache";
 import { UserError } from "@/server/errors";
 
 const T = schema;
@@ -31,8 +32,8 @@ const menuSchema = z
   .array(z.object({ label: z.string().trim().min(1, "Required").max(40), href: link }))
   .max(12);
 
-/** Saved menus. A key with no row means "use the store's built-in links". */
-export async function getMenus(db: DbOrTx): Promise<Partial<Record<MenuKey, MenuItem[]>>> {
+/** Loader behind getMenus. */
+async function loadMenus(db: DbOrTx): Promise<Partial<Record<MenuKey, MenuItem[]>>> {
   const rows = await db.select().from(T.navigationMenus);
   return Object.fromEntries(rows.map((r) => [r.key, r.items]));
 }
@@ -208,6 +209,10 @@ export const faqSchema = z.object({
 });
 
 export function listFaqs(db: DbOrTx, opts: { publishedOnly?: boolean; group?: string } = {}) {
+  return viaCache(db, `faqs:${JSON.stringify(opts)}`, ["faqs"], 60_000, () => loadFaqs(db, opts));
+}
+
+async function loadFaqs(db: DbOrTx, opts: { publishedOnly?: boolean; group?: string }) {
   const conds = [];
   if (opts.publishedOnly) conds.push(eq(T.faqs.published, true));
   if (opts.group) conds.push(eq(T.faqs.group, opts.group));
@@ -269,4 +274,9 @@ export async function moveFaq(db: DbOrTx, actor: Actor, id: string, dir: -1 | 1)
   if (!f) throw new UserError("That question was not found.");
   await move(db, T.faqs, id, dir, { group: f.group });
   await audit(db, actor, { action: "faq.move", entityType: "faq", entityId: id, after: { dir } });
+}
+
+/** Saved menus. A key with no row means "use the store's built-in links". */
+export function getMenus(db: DbOrTx): Promise<Partial<Record<MenuKey, MenuItem[]>>> {
+  return viaCache(db, "menus", ["navigation_menus"], 60_000, () => loadMenus(db));
 }

@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
-import { type DbOrTx, schema } from "@/db/client";
+import { type DbOrTx, isSharedDb, schema } from "@/db/client";
 import { type Actor, audit } from "@/server/audit";
+import { cached } from "@/server/cache";
 import { type SettingKey, type SettingValue, settingDefinitions } from "./registry";
 
 export class SettingValidationError extends Error {
@@ -18,13 +19,36 @@ export class SettingConflictError extends Error {
   }
 }
 
+type SettingRow = { value: unknown; version: number; updatedAt: Date | null };
+
+/** Every saved setting, one query, cached. Only for reads outside a transaction. */
+function allSettings(db: DbOrTx): Promise<Map<string, SettingRow>> {
+  return cached("settings:all", ["settings"], 60_000, async () => {
+    const rows = await db
+      .select({
+        key: schema.settings.key,
+        value: schema.settings.value,
+        version: schema.settings.version,
+        updatedAt: schema.settings.updatedAt,
+      })
+      .from(schema.settings);
+    return new Map(rows.map((r) => [r.key, { value: r.value, version: r.version, updatedAt: r.updatedAt }]));
+  });
+}
+
 /**
  * Read a setting. A stored value that no longer matches its schema (because the schema grew a
  * field) is merged over the default and re-validated, so a code change never breaks a page.
+ * Outside a transaction it comes from the settings cache; inside one, from the database.
  */
 export async function getSetting<K extends SettingKey>(db: DbOrTx, key: K): Promise<SettingValue<K>> {
   const def = settingDefinitions[key];
-  const [row] = await db.select().from(schema.settings).where(eq(schema.settings.key, key));
+  let row: { value: unknown } | undefined;
+  if (isSharedDb(db)) {
+    row = (await allSettings(db)).get(key);
+  } else {
+    [row] = await db.select().from(schema.settings).where(eq(schema.settings.key, key));
+  }
   if (!row) return def.default as SettingValue<K>;
   const direct = def.schema.safeParse(row.value);
   if (direct.success) return direct.data as SettingValue<K>;
@@ -36,6 +60,14 @@ export async function getSettingWithVersion<K extends SettingKey>(
   db: DbOrTx,
   key: K,
 ): Promise<{ value: SettingValue<K>; version: number; updatedAt: Date | null }> {
+  if (isSharedDb(db)) {
+    const row = (await allSettings(db)).get(key);
+    return {
+      value: await getSetting(db, key),
+      version: row?.version ?? 0,
+      updatedAt: row?.updatedAt ?? null,
+    };
+  }
   const [row] = await db
     .select({ version: schema.settings.version, updatedAt: schema.settings.updatedAt })
     .from(schema.settings)

@@ -3,6 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getDb, schema } from "@/db/client";
+import { once, submissionKey } from "@/server/idempotency";
 import { logger } from "@/server/logger";
 import { orderPath } from "@/server/orders/context";
 import { orderByToken } from "@/server/orders/create";
@@ -15,10 +16,16 @@ export async function retryPaymentAction(
   number: string,
   token: string,
   _: StoreState,
-  _form: FormData,
+  form: FormData,
 ): Promise<StoreState> {
   const blocked = await limitStore("retryPayment");
   if (blocked) return blocked;
+  const key = submissionKey(form);
+  // A double click must not open two checkouts: the second would cancel the first.
+  return once(getDb(), key && `pay:${number}:${key}`, () => retryPayment(number, token));
+}
+
+async function retryPayment(number: string, token: string): Promise<StoreState> {
   const db = getDb();
   const o = await orderByToken(db, number, token);
   if (o?.status !== "pending_payment" || !o.paymentMethod || o.paymentMethod === "eft") {

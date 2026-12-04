@@ -23,6 +23,7 @@ export const LIMITS = {
   requestQuote: { max: 5, windowSeconds: 60 * 60 },
   submitReview: { max: 10, windowSeconds: 60 * 60 },
   analyticsEvent: { max: 120, windowSeconds: 60 },
+  orderStatus: { max: 150, windowSeconds: 10 * 60 },
 } as const;
 
 export type LimitName = keyof typeof LIMITS;

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getDb } from "@/db/client";
 import { integrations } from "@/server/integrations/registry";
-import { getIntegrationView } from "@/server/integrations/service";
+import { listIntegrationViews } from "@/server/integrations/service";
 import { webhookUrl } from "@/server/payments/webhooks";
 import { PageHeader } from "@/ui/surface";
 import { IntegrationCard } from "./integration-card";
@@ -17,7 +17,7 @@ const categories = [
 
 export default async function IntegrationsPage() {
   const db = getDb();
-  const views = await Promise.all(integrations.map((i) => getIntegrationView(db, i.key)));
+  const views = await listIntegrationViews(db);
   return (
     <>
       <PageHeader

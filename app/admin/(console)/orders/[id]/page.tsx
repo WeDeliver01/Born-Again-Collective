@@ -13,6 +13,7 @@ import { centsToRands } from "@/server/settings/fields";
 import { LineDetails } from "@/store/line-summary";
 import { Field, Input, Select, Textarea } from "@/ui/form";
 import { formatDateTime, formatMoney } from "@/ui/format";
+import { LiveRefresh } from "@/ui/live-refresh";
 import { mediaSrc } from "@/ui/media";
 import { Badge, Card, CardHeader, PageHeader } from "@/ui/surface";
 import { DataTable, Td } from "@/ui/table";
@@ -34,13 +35,11 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const db = getDb();
-  const [o] = await db.select().from(T.orders).where(eq(T.orders.id, id));
+  const [[o], lines] = await Promise.all([
+    db.select().from(T.orders).where(eq(T.orders.id, id)),
+    db.select().from(T.orderLines).where(eq(T.orderLines.orderId, id)).orderBy(asc(T.orderLines.position)),
+  ]);
   if (!o) notFound();
-  const lines = await db
-    .select()
-    .from(T.orderLines)
-    .where(eq(T.orderLines.orderId, id))
-    .orderBy(asc(T.orderLines.position));
   const mediaIds = lines.map((l) => l.imageMediaId).filter((m): m is string => Boolean(m));
   const [events, payments, emails, media, customer, refunds] = await Promise.all([
     db
@@ -70,6 +69,13 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const leadDays = Math.max(0, ...lines.map((l) => l.leadTimeDays));
   return (
     <>
+      <LiveRefresh
+        url={`/api/admin/orders/version?id=${o.id}`}
+        fastMs={5_000}
+        slowMs={20_000}
+        fastForMs={5 * 60_000}
+        stopAfterMs={2 * 3_600_000}
+      />
       <PageHeader
         title={o.number}
         description={

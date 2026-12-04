@@ -9,6 +9,7 @@ import { QuotePay } from "@/store/quote-pay";
 import { RetryPayment } from "@/store/retry-payment";
 import { buttonClass } from "@/ui/button";
 import { formatDateTime } from "@/ui/format";
+import { LiveRefresh } from "@/ui/live-refresh";
 
 const PAY_DETAIL: Record<string, string> = {
   yoco: "Visa, Mastercard, Apple Pay and Google Pay, through Yoco.",
@@ -32,13 +33,21 @@ export default async function OrderPage({ params, searchParams }: Props) {
       <h1 className="mt-1 mb-10 font-display text-4xl font-medium sm:text-5xl">
         {order.paymentStatus === "paid" ? `Thank you, ${order.firstName}` : `Hi ${order.firstName}`}
       </h1>
+      {["pending_payment", "awaiting_eft"].includes(order.status) ? (
+        <LiveRefresh
+          url={`/api/orders/${encodeURIComponent(order.number)}/status?t=${encodeURIComponent(t)}`}
+          version={`${order.status}:${order.paymentStatus}:${order.updatedAt.getTime()}`}
+          fastForMs={payment === "success" ? 2 * 60_000 : 0}
+        />
+      ) : null}
       <OrderView db={db} order={order}>
         {payment === "cancelled" && order.status === "pending_payment" ? (
           <p className="mt-3 text-[14px] text-danger">The payment was not completed.</p>
         ) : null}
         {payment === "success" && order.paymentStatus === "unpaid" ? (
           <p className="mt-3 text-[14px] text-ink-soft">
-            We are waiting for the payment provider to confirm. This page updates when you refresh it.
+            We are waiting for the payment provider to confirm. This page updates by itself as soon as it
+            does.
           </p>
         ) : null}
         {order.status === "pending_payment" && order.source === "quote" ? (

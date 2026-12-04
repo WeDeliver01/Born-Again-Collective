@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { ProductCard as Card } from "@/server/catalog/queries";
+import { FastLink } from "@/ui/fast-link";
 import { mediaSrc, mediaSrcSet } from "@/ui/media";
 import { Price } from "./price";
 
@@ -7,7 +7,7 @@ const SIZES = "(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw";
 
 export function ProductCard({ p, priority }: { p: Card; priority?: boolean }) {
   return (
-    <Link href={`/products/${p.slug}`} className="group block">
+    <FastLink href={`/products/${p.slug}`} className="group block">
       <div className="relative aspect-[4/5] overflow-hidden rounded-[var(--radius-md)] bg-mist">
         {p.image ? (
           <>
@@ -57,7 +57,7 @@ export function ProductCard({ p, priority }: { p: Card; priority?: boolean }) {
           className="block text-[14px]"
         />
       </div>
-    </Link>
+    </FastLink>
   );
 }
 

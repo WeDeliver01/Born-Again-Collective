@@ -31,6 +31,7 @@ export const pruneLogs: JobHandler = async (_payload, { db }) => {
     sql`DELETE FROM jobs WHERE status = 'done' AND completed_at < now() - make_interval(days => ${r.completedJobDays})`,
   );
   await db.execute(sql`DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'`);
+  await db.execute(sql`DELETE FROM idempotency_keys WHERE created_at < now() - interval '1 day'`);
 };
 
 const orderPayload = z.object({ orderId: z.uuid() });

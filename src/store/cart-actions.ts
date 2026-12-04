@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { recordEvent } from "@/server/analytics/events";
 import { readCartId, writeCartId } from "@/server/cart/cookie";
 import { addToCart, applyCouponCode, ensureCart, updateLineQuantity } from "@/server/cart/service";
@@ -28,7 +29,9 @@ export async function addToCartAction(_: StoreState, form: FormData): Promise<St
     return "Added to your bag";
   });
   if (result.ok) {
-    await recordEvent("add_to_cart", { productId: String(form.get("productId") ?? "") || undefined });
+    // Analytics is written after the answer has gone back, so the shopper never waits for it.
+    const productId = String(form.get("productId") ?? "") || undefined;
+    after(() => recordEvent("add_to_cart", { productId }));
     revalidatePath("/", "layout");
   }
   return result;

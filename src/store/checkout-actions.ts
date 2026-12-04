@@ -8,6 +8,7 @@ import { readCartId } from "@/server/cart/cookie";
 import { loadCart } from "@/server/cart/service";
 import { rememberAddress } from "@/server/customers/service";
 import { getCustomer } from "@/server/customers/session";
+import { once, submissionKey } from "@/server/idempotency";
 import { logger } from "@/server/logger";
 import { orderPath } from "@/server/orders/context";
 import { addressSchema, type CreatedOrder, createOrderFromCart } from "@/server/orders/create";
@@ -78,6 +79,13 @@ export async function placeOrderAction(_: StoreState, form: FormData): Promise<S
   if (!cartId) return { ok: false, message: "Your bag has expired. Please add your items again." };
   const blocked = await limitStore("placeOrder");
   if (blocked) return blocked;
+  // A second click on "Place order" waits for the first and gets the same answer: one order,
+  // one payment page.
+  const key = submissionKey(form);
+  return once(getDb(), key && `order:${cartId}:${key}`, () => placeOrder(cartId, form));
+}
+
+async function placeOrder(cartId: string, form: FormData): Promise<StoreState> {
   const h = await headers();
   const ip = clientIp(h);
   const delivery = field(form, "deliveryType");

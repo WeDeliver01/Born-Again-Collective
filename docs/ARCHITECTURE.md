@@ -447,6 +447,34 @@ carries `X-Robots-Tag: noindex`) and `WEB_PORT`. Everything else is in the admin
 
 ---
 
+## 9a. Speed and responsiveness
+
+The server is in Johannesburg and the database in Europe, so every database round trip costs
+about 170 ms. The design keeps those trips off the shopper's path.
+
+- **Read cache** (`src/server/cache`). Catalogue, settings, menus, pages and the store chrome are
+  cached in each app process for up to a minute. Database triggers send `pg_notify('bac_cache', table)`
+  on every change, each process listens, and only the entries built from that table are dropped,
+  so a change shows everywhere at once. Transactions never read from the cache, so prices, stock
+  and payments are always read fresh when an order is made. Redis is not used: one server, and
+  Postgres already carries the job queue and the change notices.
+- **Prepared statements** (`src/db/client.ts`). Queries run in one round trip instead of two. Turned
+  off automatically on Supabase's Transaction pooler (port 6543), or with `DATABASE_PREPARE=false`.
+- **Optimistic bag.** The bag count and cart quantities change the moment a button is pressed and
+  fall back on their own if the server refuses. Nothing to do with money is optimistic: an order,
+  payment or refund is shown only once the server has committed it.
+- **Submit once** (`src/server/idempotency.ts`). Place order, pay, retry payment, quote payment,
+  refund and EFT confirmation forms carry a one time key. A double click or resent request waits
+  for the first and receives the same answer; nothing runs twice.
+- **Live status** (`src/ui/live-refresh.tsx`). The order page watches a small status endpoint
+  while it waits for a payment provider or an EFT, and the admin order screens watch for new
+  orders and payments. When something changes the page re-renders in place.
+- **Navigation.** Links start loading the whole next page when the pointer rests on them; visited
+  pages are reused for 30 seconds; shop, search and admin show a skeleton straight away. Pages that
+  can be "not found" have no skeleton so they still answer with a real 404.
+- **Background work.** Emails, WhatsApp, label fetching and tracking run on the job worker.
+  Live courier prices are reused for ten minutes for the same parcels and address.
+
 ## 10. Build phases
 
 Full scope was the target. Each phase ended with lint, typecheck, the full test suite against

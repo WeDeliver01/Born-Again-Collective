@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { cn } from "@/ui/cn";
+import { SubmissionKey, useSubmissionKey } from "@/ui/submission-key";
 import { idleStore } from "./action-state";
 import { payQuoteAction } from "./quote-actions";
 
@@ -17,12 +18,14 @@ export function QuotePay({
   validUntil: string | null;
 }) {
   const [state, action, pending] = useActionState(payQuoteAction.bind(null, number, token), idleStore);
+  const submissionKey = useSubmissionKey(state);
   const [method, setMethod] = useState(methods[0]?.method ?? "");
   useEffect(() => {
     if (state.ok && state.redirect) window.location.assign(state.redirect);
   }, [state]);
   return (
     <form action={action} className="mt-6 space-y-3">
+      <SubmissionKey value={submissionKey} />
       <p className="text-[15px] font-medium">How would you like to pay?</p>
       {methods.map((m) => (
         <label

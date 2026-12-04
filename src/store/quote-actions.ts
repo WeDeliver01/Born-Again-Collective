@@ -3,6 +3,7 @@
 import { getDb } from "@/db/client";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/db/schema/commerce";
 import { isUserError } from "@/server/errors";
+import { once, submissionKey } from "@/server/idempotency";
 import { logger } from "@/server/logger";
 import { orderPath } from "@/server/orders/context";
 import { orderByToken } from "@/server/orders/create";
@@ -55,6 +56,11 @@ export async function payQuoteAction(
   if (!PAYMENT_METHODS.includes(method)) return { ok: false, message: "Choose how to pay." };
   const blocked = await limitStore("retryPayment");
   if (blocked) return blocked;
+  const key = submissionKey(form);
+  return once(getDb(), key && `quote:${number}:${key}`, () => payQuote(number, token, method));
+}
+
+async function payQuote(number: string, token: string, method: PaymentMethod): Promise<StoreState> {
   const db = getDb();
   const o = await orderByToken(db, number, token);
   if (!o) return { ok: false, message: "This quote was not found." };

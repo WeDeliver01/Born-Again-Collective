@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { type DbOrTx, schema } from "@/db/client";
 import type { Address, DeliveryMethod, DeliverySelection } from "@/db/schema/commerce";
+import { viaCache } from "@/server/cache";
 import { freeShipping } from "@/server/cart/pricing";
 import type { CartView } from "@/server/cart/service";
 import { UserError } from "@/server/errors";
@@ -15,6 +16,8 @@ import type { Rate } from "./types";
 
 const QUOTE_MINUTES = 30;
 const LIVE_TIMEOUT_MS = 8_000;
+/** How long a live courier price is reused for the same parcels and address. */
+const RATE_CACHE_MS = 10 * 60_000;
 
 export interface DeliveryOption {
   quoteId: string;
@@ -82,13 +85,16 @@ export async function getDeliveryOptions(
       if (provider.method === "pudo") continue;
       let live: Rate[] | null = null;
       try {
+        const request = { address, lockerId: opts.lockerId, parcels, declaredValueCents: declared };
+        // The same parcels to the same address cost the same for a while, so a customer who goes
+        // back and forth at checkout (or the next customer in that suburb with the same box) does
+        // not wait on the courier again. Only real answers are kept; a failure is asked again.
+        const fingerprint = createHash("sha256").update(JSON.stringify(request)).digest("base64url");
         live = await withTimeout(
-          provider.rates(db, {
-            address,
-            lockerId: opts.lockerId,
-            parcels,
-            declaredValueCents: declared,
-            correlationId: cart.id,
+          viaCache(db, `rates:${provider.method}:${fingerprint}`, [], RATE_CACHE_MS, async () => {
+            const r = await provider.rates(db, { ...request, correlationId: cart.id });
+            if (!r?.length) throw new Error("No live rates");
+            return r;
           }),
           LIVE_TIMEOUT_MS,
         );
@@ -109,36 +115,40 @@ export async function getDeliveryOptions(
   const couponFree = Boolean(cart.coupon?.ok && cart.coupon.freeShipping);
   const key = addressKey(address, opts.lockerId);
   const expiresAt = new Date(Date.now() + QUOTE_MINUTES * 60_000);
-  const out: DeliveryOption[] = [];
-  for (const r of rates) {
+  const priced = rates.map((r) => {
     const free = r.method !== "pickup" && (couponFree || freeShipping(freeRule, after, r.method).qualifies);
-    const amount = free ? 0 : r.amountCents;
-    const [q] = await db
-      .insert(schema.checkoutQuotes)
-      .values({
-        cartId: cart.id,
-        method: r.method,
-        serviceCode: r.serviceCode,
-        serviceName: r.serviceName,
-        amountCents: amount,
-        fallback: r.fallback,
-        estimate: r.estimate ?? null,
-        addressKey: key,
-        expiresAt,
-      })
-      .returning({ id: schema.checkoutQuotes.id });
-    out.push({
-      quoteId: q!.id,
-      method: r.method,
-      serviceCode: r.serviceCode,
-      serviceName: r.serviceName,
-      amountCents: amount,
-      listAmountCents: r.amountCents,
-      fallback: r.fallback,
-      estimate: r.estimate ?? null,
-      detail: r.detail ?? null,
-    });
-  }
+    return { ...r, amount: free ? 0 : r.amountCents };
+  });
+  // One insert for every option: each round trip to the database is felt at checkout.
+  const ids = priced.length
+    ? await db
+        .insert(schema.checkoutQuotes)
+        .values(
+          priced.map((r) => ({
+            cartId: cart.id,
+            method: r.method,
+            serviceCode: r.serviceCode,
+            serviceName: r.serviceName,
+            amountCents: r.amount,
+            fallback: r.fallback,
+            estimate: r.estimate ?? null,
+            addressKey: key,
+            expiresAt,
+          })),
+        )
+        .returning({ id: schema.checkoutQuotes.id })
+    : [];
+  const out: DeliveryOption[] = priced.map((r, i) => ({
+    quoteId: ids[i]!.id,
+    method: r.method,
+    serviceCode: r.serviceCode,
+    serviceName: r.serviceName,
+    amountCents: r.amount,
+    listAmountCents: r.amountCents,
+    fallback: r.fallback,
+    estimate: r.estimate ?? null,
+    detail: r.detail ?? null,
+  }));
   return out.sort(
     (a, b) =>
       (a.method === "pickup" ? 1 : 0) - (b.method === "pickup" ? 1 : 0) || a.amountCents - b.amountCents,

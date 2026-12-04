@@ -8,6 +8,7 @@ import { DELIVERY_LABELS } from "@/server/orders/context";
 import { buttonClass } from "@/ui/button";
 import { Input, Select } from "@/ui/form";
 import { formatDateTime, formatMoney } from "@/ui/format";
+import { LiveRefresh } from "@/ui/live-refresh";
 import { Card, EmptyState, PageHeader } from "@/ui/surface";
 import { DataTable, Td } from "@/ui/table";
 
@@ -69,6 +70,13 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
   ];
   return (
     <>
+      <LiveRefresh
+        url="/api/admin/orders/version"
+        fastMs={10_000}
+        slowMs={30_000}
+        fastForMs={10 * 60_000}
+        stopAfterMs={4 * 3_600_000}
+      />
       <PageHeader
         title="Orders"
         description={`${total?.n ?? 0} ${total?.n === 1 ? "order" : "orders"}`}

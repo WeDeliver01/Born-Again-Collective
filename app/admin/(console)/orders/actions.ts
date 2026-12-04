@@ -5,6 +5,7 @@ import { type ActionState, bool, runAdmin, str } from "@/admin/action";
 import { getDb } from "@/db/client";
 import { actorFor, requireAdmin } from "@/server/auth/admin";
 import { isUserError } from "@/server/errors";
+import { once, submissionKey } from "@/server/idempotency";
 import { logger } from "@/server/logger";
 import "@/server/payments/register";
 import { ORDER_STATUSES, type OrderStatus } from "@/db/schema/commerce";
@@ -32,6 +33,11 @@ export async function confirmEftAction(
   _: ActionState,
   form: FormData,
 ): Promise<ActionState> {
+  const key = submissionKey(form);
+  return once(getDb(), key && `eft:${orderId}:${key}`, () => confirmEft(orderId, form));
+}
+
+function confirmEft(orderId: string, form: FormData): Promise<ActionState> {
   return runAdmin(async ({ tx, actor }) => {
     const cents = randsToCents(str(form, "amount"));
     if (Number.isNaN(cents)) throw new OrderError("Enter the amount received", { amount: "Amount" });
@@ -106,6 +112,12 @@ export async function resendEmailAction(
 
 /** Refund all or part of a paid order. Runs its own transactions around the gateway call. */
 export async function refundAction(orderId: string, _: ActionState, form: FormData): Promise<ActionState> {
+  // A double click on Refund must not send two refunds.
+  const key = submissionKey(form);
+  return once(getDb(), key && `refund:${orderId}:${key}`, () => refund(orderId, form));
+}
+
+async function refund(orderId: string, form: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
   const actor = await actorFor(admin);
   const amountCents = randsToCents(str(form, "amount"));

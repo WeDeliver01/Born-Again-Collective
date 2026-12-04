@@ -7,9 +7,9 @@ import { RevenueChart } from "@/admin/revenue-chart";
 import { getDb, schema } from "@/db/client";
 import { funnel, revenueByDay, salesSummary, topProducts, workQueue } from "@/server/analytics/dashboard";
 import { requireAdmin } from "@/server/auth/admin";
+import { cached } from "@/server/cache";
 import { listPages } from "@/server/content/pages";
-import { integrations } from "@/server/integrations/registry";
-import { getIntegrationView } from "@/server/integrations/service";
+import { listIntegrationViews } from "@/server/integrations/service";
 import { getSetting } from "@/server/settings/service";
 import { formatDateTime, formatMoney } from "@/ui/format";
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat } from "@/ui/surface";
@@ -19,19 +19,25 @@ export const metadata: Metadata = { title: "Dashboard" };
 export default async function Dashboard() {
   const admin = await requireAdmin();
   const db = getDb();
-  const [views, profile, bank, [pending], [dead], events, sales, daily, steps, top, work, pages] =
-    await Promise.all([
-      Promise.all(integrations.map((i) => getIntegrationView(db, i.key))),
-      getSetting(db, "store.profile"),
-      getSetting(db, "store.eft_bank_details"),
-      db.select({ n: count() }).from(schema.jobs).where(eq(schema.jobs.status, "pending")),
-      db.select({ n: count() }).from(schema.jobs).where(eq(schema.jobs.status, "dead")),
-      db.select().from(schema.systemEvents).orderBy(desc(schema.systemEvents.createdAt)).limit(6),
+  // Figures are kept for 30 seconds (cleared at once by any admin change); the rest is live.
+  const stats = cached("admin:dashboard", [], 30_000, () =>
+    Promise.all([
       salesSummary(db),
       revenueByDay(db, 30),
       funnel(db, 30),
       topProducts(db, 30, 5),
       workQueue(db),
+    ]),
+  );
+  const [views, profile, bank, [pending], [dead], events, [sales, daily, steps, top, work], pages] =
+    await Promise.all([
+      listIntegrationViews(db),
+      getSetting(db, "store.profile"),
+      getSetting(db, "store.eft_bank_details"),
+      db.select({ n: count() }).from(schema.jobs).where(eq(schema.jobs.status, "pending")),
+      db.select({ n: count() }).from(schema.jobs).where(eq(schema.jobs.status, "dead")),
+      db.select().from(schema.systemEvents).orderBy(desc(schema.systemEvents.createdAt)).limit(6),
+      stats,
       listPages(db),
     ]);
   const policies = pages.filter((p) => p.kind === "policy");

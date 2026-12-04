@@ -3,6 +3,7 @@ import { and, asc, avg, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { type DbOrTx, schema } from "@/db/client";
 import { type Actor, audit } from "@/server/audit";
+import { viaCache } from "@/server/cache";
 import { UserError } from "@/server/errors";
 import { deleteMediaFiles, saveImage } from "@/server/media/store";
 import { getSetting } from "@/server/settings/service";
@@ -158,8 +159,8 @@ export async function deleteReview(db: DbOrTx, actor: Actor, id: string) {
   return () => Promise.all(media.map((m) => deleteMediaFiles(m.id, m.widths)));
 }
 
-/** Approved reviews for a product page, newest first, with the average. */
-export async function productReviews(db: DbOrTx, productId: string, limit = 50) {
+/** Loader behind productReviews. */
+async function loadProductReviews(db: DbOrTx, productId: string, limit = 50) {
   const where = and(eq(T.reviews.productId, productId), eq(T.reviews.status, "approved"));
   const [[stats], rows] = await Promise.all([
     db
@@ -185,4 +186,11 @@ export async function productReviews(db: DbOrTx, productId: string, limit = 50) 
       photos: r.photoMediaIds.map((id) => media.find((m) => m.id === id)).filter((m) => m !== undefined),
     })),
   };
+}
+
+/** Approved reviews for a product page, newest first, with the average. */
+export function productReviews(db: DbOrTx, productId: string, limit = 50) {
+  return viaCache(db, `reviews:${productId}:${limit}`, ["reviews", "media"], 60_000, () =>
+    loadProductReviews(db, productId, limit),
+  );
 }

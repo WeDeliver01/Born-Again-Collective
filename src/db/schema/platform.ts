@@ -220,3 +220,21 @@ export const rateLimits = pgTable(
   },
   (t) => [index("rate_limits_window_idx").on(t.windowStart)],
 ).enableRLS();
+
+/**
+ * One row per critical submission (place order, pay, refund) so a double click or a resent request
+ * runs the operation once and the repeat gets the first result (src/server/idempotency.ts). Only
+ * successful results are kept; rows are pruned daily.
+ */
+export const idempotencyKeys = pgTable(
+  "idempotency_keys",
+  {
+    key: text("key").primaryKey(),
+    status: text("status", { enum: ["running", "done"] })
+      .notNull()
+      .default("running"),
+    result: jsonb("result"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("idempotency_keys_created_idx").on(t.createdAt)],
+).enableRLS();

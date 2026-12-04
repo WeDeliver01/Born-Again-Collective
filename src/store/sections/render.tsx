@@ -10,6 +10,7 @@ import {
   sectionMediaIds,
 } from "@/content/sections";
 import { getDb, schema } from "@/db/client";
+import { cached } from "@/server/cache";
 import { collectionFilter, listCollections, listProducts } from "@/server/catalog/queries";
 import { groupFaqs, listFaqs } from "@/server/content/site";
 import { getSetting } from "@/server/settings/service";
@@ -145,7 +146,11 @@ async function Products({ s }: Props<"product_grid">) {
   const db = getDb();
   let filter = {};
   if (s.source === "collection" && s.collectionId) {
-    const [c] = await db.select().from(schema.collections).where(eq(schema.collections.id, s.collectionId));
+    const collectionId = s.collectionId;
+    const c = await cached(`sections:collection:${collectionId}`, ["collections"], 60_000, async () => {
+      const [row] = await db.select().from(schema.collections).where(eq(schema.collections.id, collectionId));
+      return row ?? null;
+    });
     if (!c) return null;
     filter = await collectionFilter(db, c);
   }
@@ -320,13 +325,16 @@ async function GiftBoxes({ s }: Props<"gift_boxes">) {
 async function Testimonials({ s }: Props<"testimonials">) {
   let items = s.source === "manual" ? s.items.map((i) => ({ ...i, rating: 0 })) : [];
   if (s.source === "reviews") {
-    const rows = await getDb()
-      .select({ r: schema.reviews, product: schema.products.title })
-      .from(schema.reviews)
-      .innerJoin(schema.products, eq(schema.products.id, schema.reviews.productId))
-      .where(and(eq(schema.reviews.status, "approved"), gte(schema.reviews.rating, 4)))
-      .orderBy(desc(schema.reviews.createdAt))
-      .limit(s.limit);
+    const limit = s.limit;
+    const rows = await cached(`sections:testimonials:${limit}`, ["reviews", "products"], 60_000, () =>
+      getDb()
+        .select({ r: schema.reviews, product: schema.products.title })
+        .from(schema.reviews)
+        .innerJoin(schema.products, eq(schema.products.id, schema.reviews.productId))
+        .where(and(eq(schema.reviews.status, "approved"), gte(schema.reviews.rating, 4)))
+        .orderBy(desc(schema.reviews.createdAt))
+        .limit(limit),
+    );
     items = rows.map(({ r, product }) => ({
       quote: r.body,
       name: r.name,
@@ -558,7 +566,9 @@ export async function Sections({ sections }: { sections: PageSection[] }) {
   const visible = sections.filter((s) => !s.hidden && s.type in SECTIONS);
   const ids = sectionMediaIds(visible);
   const rows = ids.length
-    ? await getDb().select().from(schema.media).where(inArray(schema.media.id, ids))
+    ? await cached(`sections:media:${[...ids].sort().join(",")}`, ["media"], 60_000, () =>
+        getDb().select().from(schema.media).where(inArray(schema.media.id, ids)),
+      )
     : [];
   const media: Media = new Map(
     rows.map((m) => [m.id, { id: m.id, widths: m.widths, width: m.width, height: m.height, alt: m.alt }]),

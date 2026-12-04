@@ -3,7 +3,7 @@ import { type DbOrTx, schema } from "@/db/client";
 import { type Actor, audit } from "@/server/audit";
 import { appKeyring, type Keyring, open, seal } from "@/server/crypto/secretbox";
 import { UserError } from "@/server/errors";
-import { getIntegration, type IntegrationDefinition, type IntegrationKey } from "./registry";
+import { getIntegration, type IntegrationDefinition, type IntegrationKey, integrations } from "./registry";
 
 export class IntegrationInputError extends UserError {}
 
@@ -61,11 +61,29 @@ function requireDefinition(key: string): IntegrationDefinition {
 }
 
 export async function getIntegrationView(db: DbOrTx, key: string): Promise<IntegrationView> {
-  const def = requireDefinition(key);
   const [row] = await db
     .select()
     .from(schema.integrationConfigs)
     .where(eq(schema.integrationConfigs.integration, key));
+  return toView(key, row);
+}
+
+/** Every integration's view in one query, in registry order. */
+export async function listIntegrationViews(db: DbOrTx): Promise<IntegrationView[]> {
+  const rows = await db.select().from(schema.integrationConfigs);
+  return integrations.map((d) =>
+    toView(
+      d.key,
+      rows.find((r) => r.integration === d.key),
+    ),
+  );
+}
+
+function toView(
+  key: string,
+  row: typeof schema.integrationConfigs.$inferSelect | undefined,
+): IntegrationView {
+  const def = requireDefinition(key);
   const publicConfig = (row?.publicConfig ?? {}) as Record<string, string>;
   const secretHints = (row?.secretHints ?? {}) as Record<string, string>;
   const missing = missingFields(def, publicConfig, secretHints);

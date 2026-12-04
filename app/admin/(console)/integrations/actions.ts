@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db/client";
 import { actorFor, ReauthRequiredError, requireRecentAuth } from "@/server/auth/admin";
+import { invalidateAll } from "@/server/cache";
 import { isUserError } from "@/server/errors";
 import { getIntegration } from "@/server/integrations/registry";
 import { IntegrationInputError, saveIntegration } from "@/server/integrations/service";
@@ -53,6 +54,7 @@ export async function saveIntegrationAction(key: string, form: FormData): Promis
         clearSecrets,
       }),
     );
+    invalidateAll();
   } catch (err) {
     if (err instanceof IntegrationInputError) {
       return { status: "error", message: err.message, fieldErrors: err.fieldErrors };
@@ -77,6 +79,7 @@ export async function registerYocoWebhookAction(): Promise<SaveIntegrationResult
   try {
     const actor = await actorFor(admin);
     const url = await getDb().transaction((tx) => registerYocoWebhook(tx, actor));
+    invalidateAll();
     revalidatePath("/admin/integrations");
     return { status: "saved", message: `Registered ${url} and saved the signing secret.` };
   } catch (err) {

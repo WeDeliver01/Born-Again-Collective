@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { bool, runAdmin, str } from "@/admin/action";
 import { getDb } from "@/db/client";
 import { actorFor, ReauthRequiredError, requireRecentAuth } from "@/server/auth/admin";
+import { invalidateAll } from "@/server/cache";
 import { eraseCustomer } from "@/server/customers/privacy";
 import { adminUpdateCustomer, setCustomerNotes } from "@/server/customers/service";
 import { isUserError } from "@/server/errors";
@@ -46,6 +47,7 @@ export async function eraseCustomerAction(id: string): Promise<SensitiveResult> 
   try {
     const actor = await actorFor(admin);
     await getDb().transaction((tx) => eraseCustomer(tx, actor, id, "admin"));
+    invalidateAll();
   } catch (err) {
     if (isUserError(err)) return { status: "error", message: err.message };
     logger.error({ err }, "customer erasure failed");

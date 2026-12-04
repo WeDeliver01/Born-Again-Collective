@@ -5,6 +5,7 @@ import { type ReactNode, useActionState, useCallback, useEffect, useMemo, useRef
 import type { Address } from "@/db/schema/commerce";
 import { cn } from "@/ui/cn";
 import { formatMoney } from "@/ui/format";
+import { SubmissionKey, useSubmissionKey } from "@/ui/submission-key";
 import { idleStore } from "./action-state";
 import {
   type DeliveryResult,
@@ -69,6 +70,7 @@ function F({
 
 export function CheckoutForm(p: CheckoutProps) {
   const [state, action, pending] = useActionState(placeOrderAction, idleStore);
+  const submissionKey = useSubmissionKey(state);
   const [type, setType] = useState<"delivery" | "locker" | "pickup">("delivery");
   const [addr, setAddr] = useState<Record<string, string>>(
     p.initial.address ?? {
@@ -185,6 +187,7 @@ export function CheckoutForm(p: CheckoutProps) {
 
   return (
     <form action={action} className="grid gap-12 lg:grid-cols-[1fr_400px]" noValidate>
+      <SubmissionKey value={submissionKey} />
       <div className="space-y-10">
         <section className="space-y-4">
           <h2 className="text-[19px] font-medium">Contact</h2>
