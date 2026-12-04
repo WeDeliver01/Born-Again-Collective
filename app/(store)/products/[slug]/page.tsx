@@ -126,7 +126,7 @@ export default async function ProductPage({ params }: Props) {
         }
       />
 
-      <div className="mt-20 grid gap-12 border-t border-line pt-14 lg:grid-cols-2">
+      <div className="mt-20 grid grid-cols-1 gap-12 border-t border-line pt-14 lg:grid-cols-2">
         {p.description ? (
           <section>
             <h2 className="mb-5 font-display text-2xl font-medium">Details</h2>

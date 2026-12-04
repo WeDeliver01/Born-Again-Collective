@@ -61,7 +61,10 @@ export default async function AccountOrders() {
         const items = lines.filter((l) => l.orderId === o.id && !l.parent);
         const status = STATUS_TEXT[o.status];
         return (
-          <li key={o.id} className="grid gap-5 py-7 sm:grid-cols-[1fr_auto] sm:items-center">
+          <li
+            key={o.id}
+            className="grid grid-cols-1 gap-5 py-7 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+          >
             <div className="flex gap-5">
               <div className="flex -space-x-3">
                 {items.slice(0, 3).map((l, i) => (

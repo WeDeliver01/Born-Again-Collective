@@ -186,7 +186,7 @@ export function CheckoutForm(p: CheckoutProps) {
   };
 
   return (
-    <form action={action} className="grid gap-12 lg:grid-cols-[1fr_400px]" noValidate>
+    <form action={action} className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_400px]" noValidate>
       <SubmissionKey value={submissionKey} />
       <div className="space-y-10">
         <section className="space-y-4">
@@ -214,7 +214,7 @@ export function CheckoutForm(p: CheckoutProps) {
               for your saved addresses, or check out as a guest.
             </p>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <F
               label="First name"
               name="firstName"
@@ -305,7 +305,7 @@ export function CheckoutForm(p: CheckoutProps) {
               <p className="mt-2 text-muted">We email you when your order is ready.</p>
             </div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {type === "locker" ? (
                 <div className="space-y-2 sm:col-span-2">
                   <F

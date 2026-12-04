@@ -147,7 +147,7 @@ export function PurchasePanel(p: PanelProps) {
   };
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
+    <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
       <div className="lg:sticky lg:top-24 lg:self-start">
         <div className="aspect-[4/5] overflow-hidden rounded-[var(--radius-lg)] bg-mist">
           {main ? (

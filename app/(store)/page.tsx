@@ -68,7 +68,7 @@ export default async function Home() {
       {collections.length ? (
         <section className="mx-auto mt-28 max-w-7xl px-5 sm:px-8">
           <h2 className="mb-8 font-display text-3xl font-medium sm:text-4xl">Collections</h2>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {collections.slice(0, 6).map((c) => (
               <Link
                 key={c.id}
@@ -97,7 +97,7 @@ export default async function Home() {
       ) : null}
 
       <section className="mx-auto mt-28 max-w-7xl px-5 sm:px-8">
-        <div className="grid gap-px overflow-hidden rounded-[var(--radius-lg)] border border-line bg-line sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[var(--radius-lg)] border border-line bg-line sm:grid-cols-3">
           {[
             ["Personalised baptism shirts", "Choose a verse, add your date. Printed for you."],
             ["Gift boxes", "Ready to give, with a handwritten-style message card."],

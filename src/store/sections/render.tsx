@@ -191,7 +191,7 @@ async function Collections({ s }: Props<"collection_grid">) {
   return (
     <section className={wrap}>
       {s.heading ? <Heading className="mb-8">{s.heading}</Heading> : null}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {collections.map((c) => (
           <Link
             key={c.id}
@@ -283,7 +283,7 @@ function BaptismCta({ s, media }: Props<"baptism_cta">) {
   const img = s.imageId ? media.get(s.imageId) : undefined;
   return (
     <section className={wrap}>
-      <div className="grid overflow-hidden rounded-[var(--radius-xl)] bg-ink text-paper lg:grid-cols-2">
+      <div className="grid grid-cols-1 overflow-hidden rounded-[var(--radius-xl)] bg-ink text-paper lg:grid-cols-2">
         <div className="flex flex-col justify-center p-10 sm:p-14">
           <p className="text-[12px] font-medium tracking-[0.24em] text-gold uppercase">Personalised</p>
           <h2 className="mt-4 font-display text-4xl font-medium sm:text-5xl">{s.heading}</h2>

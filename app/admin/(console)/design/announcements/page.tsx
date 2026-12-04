@@ -17,7 +17,7 @@ const local = (d: Date | null) => (d ? new Date(d.getTime() + 2 * 3_600_000).toI
 function Fields({ a }: { a?: Row }) {
   const p = a?.id ?? "new";
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <Field label="Message" htmlFor={`${p}-text`} className="sm:col-span-2">
         <Input
           id={`${p}-text`}

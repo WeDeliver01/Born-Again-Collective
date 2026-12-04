@@ -64,7 +64,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
           </a>
         }
       />
-      <div className="mb-8 grid gap-4 sm:grid-cols-4">
+      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-4">
         <Stat
           label="Customers"
           value={stats?.customers ?? 0}

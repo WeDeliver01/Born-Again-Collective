@@ -76,7 +76,7 @@ export function TwoFactor({ enabled }: { enabled: boolean }) {
 
   if (enroll) {
     return (
-      <form action={verify} className="grid gap-6 sm:grid-cols-[180px_1fr]">
+      <form action={verify} className="grid grid-cols-1 gap-6 sm:grid-cols-[180px_1fr]">
         {/* Supabase returns the QR code as an SVG data URL. */}
         {/* biome-ignore lint/performance/noImgElement: data URL, nothing to optimise */}
         <img

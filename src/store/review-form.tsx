@@ -84,7 +84,7 @@ export function ReviewForm({
         />
         {e.body ? <span className="mt-1 block text-[12px] text-danger">{e.body}</span> : null}
       </label>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className="block">
           <span className="mb-1.5 block text-[13px] text-ink-soft">Name shown with your review</span>
           <input name="name" defaultValue={defaultName} maxLength={60} className={cn(inputCls, "h-12")} />

@@ -83,7 +83,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
         title="Transactions"
         description="Every payment attempt and refund. A payment is only marked succeeded by a verified gateway notification or your EFT confirmation."
       />
-      <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           label="Taken this month"
           value={formatMoney(taken)}

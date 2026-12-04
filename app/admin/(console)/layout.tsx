@@ -12,9 +12,9 @@ export const dynamic = "force-dynamic";
 export default async function ConsoleLayout({ children }: { children: ReactNode }) {
   const admin = await requireAdmin();
   return (
-    <div className="flex min-h-dvh">
+    <div className="min-h-dvh lg:flex">
       <Sidebar email={admin.email} />
-      <main className="min-w-0 flex-1 px-10 py-10">
+      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>
     </div>

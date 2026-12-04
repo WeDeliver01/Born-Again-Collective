@@ -75,7 +75,7 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
           thumbs={Object.fromEntries(media.map((m) => [m.id, mediaSrc(m, 320)]))}
           livePath={path}
         />
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader
               title="Page details"

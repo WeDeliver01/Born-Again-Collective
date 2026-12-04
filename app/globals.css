@@ -42,6 +42,11 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
+  html,
+  body {
+    /* Nothing may make the page wider than the screen. clip, unlike hidden, keeps the sticky header working. */
+    overflow-x: clip;
+  }
   body {
     @apply bg-paper text-ink font-sans;
     font-feature-settings: "cv11", "ss01";
@@ -61,5 +66,17 @@
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+/*
+ * iPhones zoom into any form field with text smaller than 16px, which leaves the page shifted
+ * sideways. Outside any layer on purpose, so it wins over the size utilities on phones.
+ */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
   }
 }

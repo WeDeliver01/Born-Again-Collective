@@ -18,7 +18,7 @@ export function StoreFooter({
 }) {
   return (
     <footer className="mt-32 border-t border-line bg-mist">
-      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:grid-cols-2 sm:px-8 lg:grid-cols-4">
+      <div className="mx-auto grid grid-cols-1 max-w-7xl gap-10 px-5 py-16 sm:grid-cols-2 sm:px-8 lg:grid-cols-4">
         <div className="lg:col-span-2">
           <p className="text-[14px] font-semibold tracking-[0.18em] uppercase">{name}</p>
           {tagline ? (

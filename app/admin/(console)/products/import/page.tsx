@@ -14,7 +14,7 @@ export default function ImportPage() {
         title="Import products"
         description="Add or update many products at once from a spreadsheet saved as CSV."
       />
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card className="p-6">
           <ActionForm action={importCsvAction} submitLabel="Import">
             <Field

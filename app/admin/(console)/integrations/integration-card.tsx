@@ -115,7 +115,7 @@ export function IntegrationCard({
               ))}
             </fieldset>
           ) : null}
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             {def.fields.map((f) => {
               const id = `${def.key}-${f.name}`;
               const saved = view.secretHints[f.name];

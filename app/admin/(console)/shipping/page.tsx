@@ -21,7 +21,7 @@ type Box = typeof T.packaging.$inferSelect;
 function BoxFields({ box, prefix }: { box?: Box; prefix: string }) {
   const id = (n: string) => `${prefix}-${n}`;
   return (
-    <div className="grid gap-3 sm:grid-cols-4 lg:grid-cols-8">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 lg:grid-cols-8">
       <Field label="Name" htmlFor={id("name")} className="sm:col-span-2">
         <Input id={id("name")} name="name" defaultValue={box?.name} placeholder="Tee mailer" />
       </Field>

@@ -42,7 +42,7 @@ export default async function CouponEditor({ params }: { params: Promise<{ id: s
             action={saveCouponAction.bind(null, c?.id ?? null)}
             submitLabel={c ? "Save code" : "Create code"}
           >
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <Field label="Code" htmlFor="code" help="What customers type. Letters and numbers.">
                 <Input
                   id="code"
@@ -120,7 +120,7 @@ export default async function CouponEditor({ params }: { params: Promise<{ id: s
               <legend className="mb-3 text-[13px] font-medium text-ink-soft">
                 Applies to (leave all unticked for the whole store)
               </legend>
-              <div className="grid gap-5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div className="max-h-56 space-y-1.5 overflow-y-auto">
                   <p className="text-[12px] text-muted">Collections</p>
                   {collections.map((x) => (

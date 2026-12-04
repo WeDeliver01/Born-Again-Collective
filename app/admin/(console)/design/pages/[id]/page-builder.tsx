@@ -155,7 +155,7 @@ export function PageBuilder({
         </Button>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[340px_1fr]">
         <div className="space-y-3">
           <ol className="space-y-2" aria-label="Sections">
             {sections.map((s, i) => {
@@ -255,7 +255,7 @@ export function PageBuilder({
               <p className="mb-5 text-sm text-muted">
                 It is added after the selected section. You can move it afterwards.
               </p>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {SECTION_TYPES.map((t) => (
                   <button
                     key={t}

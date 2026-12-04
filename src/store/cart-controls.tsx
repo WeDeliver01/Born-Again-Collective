@@ -22,7 +22,7 @@ export function LineQuantity({ lineId, quantity, max }: { lineId: string; quanti
   }, idleStore);
   return (
     <div>
-      <form action={action} className="flex items-center gap-3" aria-busy={pending}>
+      <form action={action} className="flex flex-wrap items-center gap-3" aria-busy={pending}>
         <div className="inline-flex h-9 items-center rounded-full border border-line">
           <button
             type="submit"

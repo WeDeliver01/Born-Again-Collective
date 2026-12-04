@@ -72,7 +72,7 @@ export function SettingForm({
         }
       />
       <form action={submit} className="space-y-5 px-6 py-6">
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           {fields.map((f) => {
             const id = `${settingKey}-${f.path}`;
             const v = read(value, f.path);

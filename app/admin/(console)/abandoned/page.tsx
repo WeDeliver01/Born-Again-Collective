@@ -84,7 +84,7 @@ export default async function AbandonedBags({
           ) : null}
         </div>
       </Card>
-      <div className="mb-8 grid gap-4 sm:grid-cols-4">
+      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-4">
         <Stat label="Abandoned, last 30 days" value={overview.abandoned} />
         <Stat label="Reminded" value={overview.reminded} />
         <Stat label="Recovered" value={overview.recovered} hint={`${rate}% of reminded bags`} />

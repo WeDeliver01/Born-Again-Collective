@@ -16,7 +16,7 @@ type Faq = Awaited<ReturnType<typeof listFaqs>>[number];
 function Fields({ f, groups }: { f?: Faq; groups: string[] }) {
   const p = f?.id ?? "new";
   return (
-    <div className="grid gap-4 sm:grid-cols-[220px_1fr]">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-[220px_1fr]">
       <Field label="Group" htmlFor={`${p}-group`}>
         <Input
           id={`${p}-group`}

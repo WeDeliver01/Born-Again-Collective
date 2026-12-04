@@ -15,13 +15,13 @@ export function MenuRows({ initial }: { initial: { label: string; href: string }
     });
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-[1fr_1.4fr_auto] gap-2 text-[12px] text-muted">
+      <div className="grid grid-cols-[minmax(0,1fr)_1.4fr_auto] gap-2 text-[12px] text-muted">
         <span>Link text</span>
         <span>Goes to</span>
         <span className="w-24" />
       </div>
       {rows.map((r, i) => (
-        <div key={r.key} className="grid grid-cols-[1fr_1.4fr_auto] items-center gap-2">
+        <div key={r.key} className="grid grid-cols-[minmax(0,1fr)_1.4fr_auto] items-center gap-2">
           <Input name="label" defaultValue={r.label} maxLength={40} aria-label={`Link ${i + 1} text`} />
           <Input
             name="href"

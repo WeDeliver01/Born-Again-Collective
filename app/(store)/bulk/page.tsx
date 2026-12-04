@@ -12,7 +12,7 @@ export default async function BulkPage() {
   const terms = await getSetting(getDb(), "quotes.terms");
   return (
     <div className="mx-auto max-w-6xl px-5 pt-14 sm:px-8">
-      <div className="grid gap-14 lg:grid-cols-[1fr_1.2fr]">
+      <div className="grid grid-cols-1 gap-14 lg:grid-cols-[minmax(0,1fr)_1.2fr]">
         <div>
           <p className="text-[12px] font-medium tracking-[0.18em] text-gold-deep uppercase">Group orders</p>
           <h1 className="mt-3 font-display text-4xl leading-tight font-medium sm:text-5xl">

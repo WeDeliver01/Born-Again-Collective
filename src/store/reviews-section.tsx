@@ -31,7 +31,7 @@ export function ReviewsSection({ data }: { data: Awaited<ReturnType<typeof produ
           </span>
         </p>
       </div>
-      <ul className="grid gap-x-12 gap-y-10 md:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-x-12 gap-y-10 md:grid-cols-2">
         {data.reviews.map((r) => (
           <li key={r.id} className="space-y-3">
             <Stars value={r.rating} />

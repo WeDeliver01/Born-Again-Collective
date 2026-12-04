@@ -27,7 +27,7 @@ export default async function ThemePage() {
         description="Your colours, shapes, logo and browser icon. Changes apply to the storefront as soon as you save."
       />
       <DesignTabs active="Theme" />
-      <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="space-y-6">
           <SettingSection settingKey="design.theme" />
           <Card>
@@ -36,7 +36,7 @@ export default async function ThemePage() {
               description="PNG with a transparent background works best for the logo. The icon should be square."
             />
             <ActionForm action={saveBrandAction} className="space-y-5 px-6 py-5">
-              <div className="grid gap-6 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                 <Field label="Logo" htmlFor="logo" help="Shown instead of the store name in the header.">
                   <div className="space-y-2">
                     {logo ? (

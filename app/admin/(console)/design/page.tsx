@@ -64,7 +64,7 @@ export default async function DesignPages() {
           <ActionForm
             action={createPageAction}
             submitLabel="Create page"
-            className="grid gap-4 px-6 py-5 sm:grid-cols-2"
+            className="grid grid-cols-1 gap-4 px-6 py-5 sm:grid-cols-2"
           >
             <Field label="Title" htmlFor="title">
               <Input id="title" name="title" required maxLength={120} placeholder="Our story" />

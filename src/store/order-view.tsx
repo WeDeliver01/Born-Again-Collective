@@ -49,7 +49,7 @@ export async function OrderView({
   const s = STATUS_TEXT[order.status] ?? { title: order.status, body: "" };
   const top = lines.filter((l) => !l.parentLineId);
   return (
-    <div className="grid gap-12 lg:grid-cols-[1fr_380px]">
+    <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="space-y-10">
         <section>
           <p className="text-[13px] font-medium tracking-[0.18em] text-gold-deep uppercase">{s.title}</p>

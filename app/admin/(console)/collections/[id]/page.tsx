@@ -52,7 +52,7 @@ export default async function CollectionEditor({ params }: { params: Promise<{ i
             submitLabel={c ? "Save collection" : "Create collection"}
           >
             <input type="hidden" name="mediaId" value={c?.mediaId ?? ""} />
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <Field label="Title" htmlFor="title">
                 <Input id="title" name="title" defaultValue={c?.title ?? ""} required />
               </Field>
@@ -132,7 +132,7 @@ export default async function CollectionEditor({ params }: { params: Promise<{ i
               </div>
               <div className="rounded-[var(--radius-md)] border border-line p-4">
                 <p className="mb-3 text-[13px] text-muted">Hand-picked products:</p>
-                <div className="grid max-h-80 gap-2 overflow-y-auto sm:grid-cols-2">
+                <div className="grid grid-cols-1 max-h-80 gap-2 overflow-y-auto sm:grid-cols-2">
                   {products
                     .filter((p) => p.kind !== "addon")
                     .map((p) => (
@@ -154,7 +154,7 @@ export default async function CollectionEditor({ params }: { params: Promise<{ i
               </div>
             </fieldset>
 
-            <fieldset className="grid gap-5 border-t border-line pt-5 sm:grid-cols-2">
+            <fieldset className="grid grid-cols-1 gap-5 border-t border-line pt-5 sm:grid-cols-2">
               <legend className="mb-3 text-[13px] font-medium text-ink-soft">Search engines</legend>
               <Field label="Page title" htmlFor="seoTitle">
                 <Input id="seoTitle" name="seoTitle" defaultValue={c?.seoTitle ?? ""} maxLength={70} />

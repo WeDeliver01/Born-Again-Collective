@@ -20,7 +20,7 @@ export function AddressForm({
       action={saveAddressAction.bind(null, addressId)}
       submitLabel={addressId ? "Save address" : "Add address"}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <StoreField
           label="First name"
           name="firstName"
@@ -59,11 +59,11 @@ export function AddressForm({
         autoComplete="address-line2"
         defaultValue={address.line2}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <StoreField label="Suburb" name="suburb" defaultValue={address.suburb} />
         <StoreField label="City" name="city" autoComplete="address-level2" defaultValue={address.city} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <StoreSelect label="Province" name="province" options={provinces} defaultValue={address.province} />
         <StoreField
           label="Postal code"

@@ -85,7 +85,7 @@ export default async function Dashboard() {
         title="Dashboard"
         description="Net sales are counted on the day an order is paid, after refunds."
       />
-      <div className="grid gap-4 lg:grid-cols-[1.2fr_2fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_2fr]">
         <Card className="flex flex-col justify-between p-6">
           <div>
             <p className="text-[13px] text-muted">Net sales, last 30 days</p>
@@ -136,7 +136,7 @@ export default async function Dashboard() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {tasks.map((t) => (
           <Link
             key={t.label}
@@ -149,7 +149,7 @@ export default async function Dashboard() {
         ))}
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader
             title="Recent orders"
@@ -275,7 +275,7 @@ export default async function Dashboard() {
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat
           label="Set-up"
           value={`${doneCount} of ${checklist.length}`}
@@ -294,7 +294,7 @@ export default async function Dashboard() {
           }
         />
       </div>
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title="Get ready to sell" />
           <ul className="divide-y divide-line">

@@ -115,7 +115,7 @@ export function QuoteBuilder({
           return (
             <div
               key={l.key}
-              className="grid gap-3 rounded-[var(--radius-md)] bg-mist/60 p-4 sm:grid-cols-[1.6fr_1.4fr_90px_110px_auto]"
+              className="grid grid-cols-1 gap-3 rounded-[var(--radius-md)] bg-mist/60 p-4 sm:grid-cols-[1.6fr_1.4fr_90px_110px_auto]"
             >
               <Field label="Product" htmlFor={`v-${l.key}`}>
                 <Select
@@ -192,7 +192,7 @@ export function QuoteBuilder({
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label="Delivery" htmlFor="delivery">
           <Select
             id="delivery"
@@ -213,7 +213,7 @@ export function QuoteBuilder({
         </Field>
       </div>
       {delivery === "courier_guy" ? (
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {(
             [
               ["firstName", "First name"],

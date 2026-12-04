@@ -62,7 +62,7 @@ export function QuoteForm() {
           <input name="website" tabIndex={-1} autoComplete="off" />
         </label>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Your name" name="name" autoComplete="name" error={e.name} />
         <Field label="Church, school or group (optional)" name="organisation" autoComplete="organization" />
         <Field label="Email" name="email" type="email" autoComplete="email" error={e.email} />
@@ -73,7 +73,7 @@ export function QuoteForm() {
         {rows.map((r, i) => (
           <div
             key={r}
-            className="grid grid-cols-[1fr_90px_auto] items-start gap-3 sm:grid-cols-[1.4fr_90px_1fr_auto]"
+            className="grid grid-cols-[minmax(0,1fr)_90px_auto] items-start gap-3 sm:grid-cols-[1.4fr_90px_1fr_auto]"
           >
             <Field
               label={i === 0 ? "Item" : ""}

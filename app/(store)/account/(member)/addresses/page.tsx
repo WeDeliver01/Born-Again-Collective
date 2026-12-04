@@ -11,7 +11,7 @@ export default async function Addresses() {
   const c = await requireCustomer("/account/addresses");
   const list = await listAddresses(getDb(), c.id);
   return (
-    <div className="grid gap-12 lg:grid-cols-[1fr_420px]">
+    <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_420px]">
       <section>
         <h2 className="mb-5 text-[19px] font-medium">Saved addresses</h2>
         {list.length ? (

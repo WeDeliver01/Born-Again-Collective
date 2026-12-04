@@ -107,7 +107,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
           <div className="px-6 py-6">
             <ActionForm action={saveBasicsAction.bind(null, id)}>
               <input type="hidden" name="kind" value={p.kind} />
-              <div className="grid gap-5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <Field label="Title" htmlFor="title">
                   <Input id="title" name="title" defaultValue={p.title} required />
                 </Field>
@@ -164,7 +164,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
                   <Toggle name="featured" defaultChecked={p.featured} label="Feature on the home page" />
                 </div>
               </div>
-              <fieldset className="grid gap-5 border-t border-line pt-5 sm:grid-cols-4">
+              <fieldset className="grid grid-cols-1 gap-5 border-t border-line pt-5 sm:grid-cols-4">
                 <legend className="mb-3 text-[13px] font-medium text-ink-soft">
                   Packed size and weight, for courier quotes
                 </legend>
@@ -186,7 +186,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
                   <Input id="heightMm" name="heightMm" inputMode="numeric" defaultValue={p.heightMm} />
                 </Field>
               </fieldset>
-              <fieldset className="grid gap-5 border-t border-line pt-5 sm:grid-cols-2">
+              <fieldset className="grid grid-cols-1 gap-5 border-t border-line pt-5 sm:grid-cols-2">
                 <legend className="mb-3 text-[13px] font-medium text-ink-soft">Search engines</legend>
                 <Field
                   label="Page title"
@@ -219,7 +219,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
             </ActionForm>
             {images.length ? (
               <ActionForm action={saveImagesAction.bind(null, id)} submitLabel="Save photos">
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {images.map(({ img, media }) => (
                     <div key={img.id} className="space-y-2 rounded-[var(--radius-md)] border border-line p-3">
                       <input type="hidden" name="imageId" value={img.id} />
@@ -275,7 +275,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
           <div className="px-6 py-6">
             <ActionForm action={saveOptionsAction.bind(null, id)} submitLabel="Save options">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="grid gap-3 sm:grid-cols-[200px_1fr]">
+                <div key={i} className="grid grid-cols-1 gap-3 sm:grid-cols-[200px_1fr]">
                   <Input
                     name={`opt${i}.name`}
                     defaultValue={options[i]?.name ?? ""}

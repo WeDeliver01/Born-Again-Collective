@@ -31,26 +31,26 @@ export default async function CartPage() {
   return (
     <div className="mx-auto max-w-6xl px-5 pt-14 sm:px-8">
       <h1 className="mb-10 font-display text-4xl font-medium sm:text-5xl">Your bag</h1>
-      <div className="grid gap-12 lg:grid-cols-[1fr_360px]">
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_360px]">
         <ul className="divide-y divide-line border-y border-line">
           {top.map((l) => {
             const children = cart.lines.filter((c) => c.parentId === l.id);
             const lineTotal = l.lineTotalCents + children.reduce((s, c) => s + c.lineTotalCents, 0);
             return (
-              <li key={l.id} className="flex gap-5 py-6">
+              <li key={l.id} className="flex gap-4 py-6 sm:gap-5">
                 {/* Same destination as the title link beside it, so it is skipped by keyboard and screen readers. */}
                 <Link
                   href={`/products/${l.productSlug}`}
                   tabIndex={-1}
                   aria-hidden="true"
-                  className="h-32 w-24 shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-mist"
+                  className="h-28 w-20 shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-mist sm:h-32 sm:w-24"
                 >
                   {l.image ? (
                     // biome-ignore lint/performance/noImgElement: served pre-sized from /media
                     <img src={mediaSrc(l.image, 320)} alt="" className="h-full w-full object-cover" />
                   ) : null}
                 </Link>
-                <div className="flex flex-1 flex-col gap-3">
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
                   <div className="flex justify-between gap-4">
                     <div>
                       <Link

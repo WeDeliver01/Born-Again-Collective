@@ -73,9 +73,9 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           </Link>
         }
       />
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             {[
               ["Orders", String(c.orderCount)],
               ["Spent", formatMoney(c.totalSpentCents)],
@@ -114,7 +114,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
               <EmptyState title="No orders yet" />
             )}
           </Card>
-          <div className="grid gap-6 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <Card>
               <CardHeader title="Saved addresses" />
               <ul className="divide-y divide-line text-sm">
@@ -173,7 +173,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                 className="px-6 py-5"
                 variant="secondary"
               >
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field label="First name" htmlFor="firstName">
                     <Input id="firstName" name="firstName" defaultValue={c.firstName} />
                   </Field>

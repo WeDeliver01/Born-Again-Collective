@@ -16,7 +16,7 @@ function GuideForm({ guide }: { guide?: Guide }) {
       action={saveSizeGuideAction.bind(null, guide?.id ?? null)}
       submitLabel={guide ? "Save guide" : "Add guide"}
     >
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field label="Name" htmlFor={`name-${guide?.id ?? "new"}`}>
           <Input
             id={`name-${guide?.id ?? "new"}`}
@@ -33,7 +33,7 @@ function GuideForm({ guide }: { guide?: Guide }) {
           />
         </Field>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {Array.from({ length: 12 }, (_, i) => (
           <Input
             key={i}

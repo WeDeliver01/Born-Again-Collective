@@ -101,7 +101,7 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
                 variant="gold"
                 confirm="Book The Courier Guy for this order?"
               >
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field label="Service" htmlFor="serviceCode">
                     {rates.length ? (
                       <Select
@@ -157,7 +157,7 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
               submitLabel="Mark shipped"
               variant="secondary"
             >
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Courier" htmlFor="carrier">
                   <Select
                     id="carrier"

@@ -95,7 +95,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           </a>
         }
       />
-      <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-6">
           <Card>
             <CardHeader
@@ -194,7 +194,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
                   action={confirmEftAction.bind(null, o.id)}
                   submitLabel="Confirm payment received"
                   variant="gold"
-                  className="grid gap-4 sm:grid-cols-2"
+                  className="grid grid-cols-1 gap-4 sm:grid-cols-2"
                 >
                   <Field label="Amount received (R)" htmlFor="amount">
                     <Input
@@ -278,7 +278,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
                     variant="danger"
                     confirm="Send this refund? This cannot be undone."
                   >
-                    <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <Field label={`Amount (R), up to ${formatMoney(refundable)}`} htmlFor="refund-amount">
                         <Input
                           id="refund-amount"

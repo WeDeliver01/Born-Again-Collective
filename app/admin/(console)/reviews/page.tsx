@@ -71,7 +71,7 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
         <div className="space-y-4">
           {rows.map(({ r, product, slug, orderId }) => (
             <Card key={r.id}>
-              <div className="grid gap-6 px-6 py-5 lg:grid-cols-[1fr_320px]">
+              <div className="grid grid-cols-1 gap-6 px-6 py-5 lg:grid-cols-[minmax(0,1fr)_320px]">
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-3">
                     <Stars value={r.rating} />

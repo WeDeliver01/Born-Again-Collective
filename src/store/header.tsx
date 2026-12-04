@@ -22,8 +22,8 @@ export function StoreHeader({
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur-xl">
       {announcement}
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-5 sm:px-8">
-        <details className="group relative lg:hidden">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-6 sm:px-8">
+        <details className="group relative shrink-0 lg:hidden">
           <summary
             className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full hover:bg-mist"
             aria-label="Menu"
@@ -44,7 +44,7 @@ export function StoreHeader({
         </details>
         <FastLink
           href="/"
-          className="text-[14px] font-semibold tracking-[0.18em] whitespace-nowrap uppercase"
+          className="min-w-0 flex-1 text-center text-[12px] leading-tight font-semibold tracking-[0.14em] uppercase sm:text-[14px] sm:tracking-[0.18em] lg:flex-none lg:text-left lg:whitespace-nowrap"
         >
           {logo ? (
             // biome-ignore lint/performance/noImgElement: served pre-sized from /media
@@ -53,7 +53,8 @@ export function StoreHeader({
               alt={name}
               height={logo.height}
               width={logo.width}
-              style={{ height: logo.height, width: "auto" }}
+              className="mx-auto lg:mx-0"
+              style={{ height: logo.height, width: "auto", maxWidth: "100%", objectFit: "contain" }}
             />
           ) : (
             name
@@ -70,7 +71,7 @@ export function StoreHeader({
             </FastLink>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-1 lg:ml-0">
+        <div className="ml-auto flex shrink-0 items-center lg:ml-0 lg:gap-1">
           <FastLink
             href="/search"
             className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-mist"
