@@ -1,6 +1,6 @@
 # Born Again Collective: Architecture and Build Plan
 
-Status: **Approved** by Ashley, 2026-12-03. Phase 0 (foundation) delivered the same day.
+Status: **Approved** by Ashley, 2026-12-03. Phases 0 to 9 delivered by 2026-12-04 (section 10).
 Brand: Born Again Collective. The store name is an admin setting (Settings > Store profile).
 
 This is a single-brand e-commerce store with the functionality of Shopify or WooCommerce, built
@@ -21,7 +21,7 @@ codebase, not copied as-is, and each one gets its own tests here.
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Scope           | **Single store.** No tenant column. Reuse for another brand means forking.                                                                                                                                                           |
 | Architecture    | **One Next.js app + Supabase.** Storefront, account area, admin and webhook routes in one codebase. A second entrypoint in the same repo (`worker`) runs background jobs (see 2.2).                                                  |
-| Hosting         | **Own VPS, Docker Compose**: `web`, `worker`, `caddy` (TLS). Supabase hosted. Cloudflare in front.                                                                                                                                   |
+| Hosting         | **Own VPS, Docker Compose**: `web` and `worker`, behind the VPS's existing reverse proxy (TLS). Supabase hosted.                                                                                                                     |
 | Language        | TypeScript everywhere, strict mode.                                                                                                                                                                                                  |
 | Catalogue       | Three product kinds: **standard** (not customisable), **baptism** (customer picks one of 2+ quotes and enters a date), **gift box** (fixed contents plus paid add-ons and a gift message card).                                      |
 | Stock           | **Per product**: tracked stock with low-stock alerts, or "made to order" with a lead time.                                                                                                                                           |
@@ -46,7 +46,7 @@ codebase, not copied as-is, and each one gets its own tests here.
 | VAT             | **Not registered.** VAT support exists behind a business-rule switch, off.                                                                                                                                                           |
 | Data            | Starting fresh. Products can be added in the admin or bulk-uploaded by CSV.                                                                                                                                                          |
 | Brand           | White backgrounds, ink `#111111`, gold `#B8975A` used for accents only. Inter for body and UI, Cormorant Garamond for display headings and quotes. Apple-style: generous whitespace, large imagery, restrained motion, no gradients. |
-| Repository      | New private repo under `WeDeliver01`. Separate Supabase projects for staging and production.                                                                                                                                         |
+| Repository      | Private repo under `WeDeliver01`. **One Supabase project, production.** Changes are proven locally and in CI, then deployed straight to production.                                                                                  |
 
 ---
 
@@ -73,34 +73,31 @@ codebase, not copied as-is, and each one gets its own tests here.
 
 ```
 app/
-  (store)/            home, collections, product, cart, checkout, pages, search
+  (store)/            home, shop, collections, product, cart, checkout, pages, faq, search, bulk
+                      quotes, order tracking, reviews, draft preview, bag recovery links
     account/          sign-in, orders, addresses, wishlist, your details, data download
   auth/callback       sign-in links and Google return here; links the customer, merges the bag
   admin/              super admin (see section 6)
   api/
-    webhooks/yoco     verified payment notifications
-    webhooks/bobpay
-    webhooks/shiplogic tracking updates
+    webhooks/[source] yoco, bobpay, shiplogic, whatsapp: stored first, verified, applied once
+    events            page view beacon (rate limited)
     health
 src/
-  domain/             pure business logic: pricing, promotions, stock, order state machine
-  server/             data access, services, server actions
-  integrations/
-    payments/         PaymentProvider interface: yoco, bobpay, manual-eft
-    shipping/         ShippingProvider interface: shiplogic (Courier Guy), pudo, pickup, flat-rate
-    email/            EmailProvider: smtp, resend
-    whatsapp/         WhatsAppProvider
-  jobs/               job handlers run by the worker
-  crypto/             credential encryption
+  server/             services and data access, one folder per area: catalog, cart, orders,
+                      payments, shipping, customers, promotions, quotes, reviews, content,
+                      recovery, messaging (WhatsApp), notifications (email), analytics, media,
+                      settings, integrations, jobs, crypto, auth; plus audit, rate-limit
+  store/              storefront components and server actions
+  admin/              admin shell, navigation, shared admin components
+  content/            page builder section definitions (shared by admin and store)
+  db/schema/          Drizzle tables
   ui/                 design system components
-db/
-  schema/             Drizzle tables
-  migrations/         SQL migrations
-  seed/               demo catalogue for staging
+db/migrations/        SQL migrations
 worker/               entrypoint: drains the job table, runs schedules
-tests/                unit, integration, e2e
-infra/                Dockerfile, compose.prod.yml, Caddyfile
-docs/                 this file, ADRs, runbook
+scripts/              deploy, backup, migrate, grant-admin
+tests/                unit and integration tests against a real Postgres (Vitest)
+e2e/                  smoke, accessibility and security header tests (Playwright)
+docs/                 this file, runbook, go-live checklist
 ```
 
 ### 2.2 Why there is a worker in a "Next.js only" build
@@ -114,8 +111,10 @@ succeeds:
 - retry an email or WhatsApp message that failed
 - poll courier tracking for parcels that have not reported
 
-The worker is the same codebase with a different entrypoint (`node dist/worker.js`), sharing the
+The worker is the same codebase with a different entrypoint (`node dist/worker/index.mjs`), sharing the
 domain and integration code. It is one more container in the Compose file, not a second app.
+The build bundles it with esbuild and aliases `server-only` to an empty module, since the worker
+is server code by definition.
 
 ---
 
@@ -229,14 +228,18 @@ approved or rejected), `review_photos`. The review request email goes out N days
 
 ### 4.8 Content and design
 
-| Table              | Purpose                                                                                        |
-| ------------------ | ---------------------------------------------------------------------------------------------- |
-| `theme_settings`   | Versioned design tokens: colours, fonts, logo, favicon, radius, button style                   |
-| `pages`            | Home, landing and policy pages: slug, SEO, status                                              |
-| `page_versions`    | JSON list of sections with their settings. Draft and published versions; publish and roll back |
-| `announcements`    | Text, link, schedule, dismissible                                                              |
-| `faqs`             | Grouped questions and answers                                                                  |
-| `navigation_menus` | Header and footer menus                                                                        |
+| Table              | Purpose                                                                                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings`         | `design.theme` (colours with contrast checks, corners, button shape, heading font) and `design.brand` (logo, favicon), versioned like every setting |
+| `pages`            | Home, landing and policy pages: slug, SEO, status                                                                                                   |
+| `page_versions`    | JSON list of sections with their settings. Draft and published versions; publish and roll back                                                      |
+| `announcements`    | Text, link, schedule, dismissible                                                                                                                   |
+| `faqs`             | Grouped questions and answers                                                                                                                       |
+| `navigation_menus` | Header and footer menus                                                                                                                             |
+
+Policy pages (terms, returns, privacy, shipping) start published with starter wording written for
+the Consumer Protection Act, ECTA and POPIA. The dashboard and the Design area flag them until the
+owner has read and republished each one.
 
 **Section library at launch:** hero (image or video), featured collection grid, product carousel,
 split image and text, verse/quote banner, baptism call-to-action, gift box showcase, testimonials,
@@ -271,8 +274,27 @@ Initial rules:
 `jobs` (queue and schedule), `webhook_inbox`, `api_call_log` (outbound requests to payment,
 courier, email and WhatsApp providers with status and latency, bodies redacted),
 `notifications_log` (every email and WhatsApp message with status), `audit_log`,
-`system_events` (errors and warnings worth an operator's attention), `integration_credentials`
-(section 5).
+`system_events` (errors and warnings worth an operator's attention), `integration_configs`
+(section 5), `rate_limits` (fixed-window counters for public actions, pruned daily).
+
+### 4.11 Recovery and messaging
+
+- A bag qualifies for reminders once the shopper has typed an email at checkout and left items in
+  it. The worker sweeps every five minutes and queues the email due at each configured delay
+  (Business rules > Marketing); if several are due, only the latest is sent. One WhatsApp template
+  message follows for shoppers who opted in, once the WhatsApp integration has an approved template.
+- Reminders stop when the shopper orders (any order with that email since the bag was last
+  touched), follows the signed "no more reminders" link, or the bag is a day past its last
+  reminder. Each message is re-checked when it is sent.
+- An unpaid card checkout that expires reopens its bag, so the shopper finds it again and is
+  reminded from the moment they reached checkout.
+- Reminder emails always carry the stop link, even if the owner edits it out of the template.
+- Links are HMAC-signed with a key derived from `APP_ENCRYPTION_KEY`; rotating that key retires
+  old reminder links, which only matter for a few days.
+- WhatsApp replies of STOP (signed Meta webhook) opt the number out everywhere and record the
+  withdrawal in `consents`. Shipping updates can also go by WhatsApp with their own template.
+- Admin > Abandoned bags shows open, reminded, recovered and stopped bags, and recovered sales
+  (paid orders placed after a reminder).
 
 ---
 
@@ -289,19 +311,19 @@ was asked, with these safeguards:
   when it was last changed. Secrets are never sent to the browser and never logged.
 - Changing a credential requires **re-authentication** (password, plus TOTP if enrolled), and is
   written to the audit log without the value.
-- Each integration has a **sandbox/live switch** and a **Test connection** button.
-- The integrations page shows for each provider: configured or not, sandbox or live, last
-  successful call, last error.
+- Payment gateways have a **sandbox/live switch**. Email has a test send in Admin > Notifications.
+- The integrations page shows for each provider: configured or not, on or off, last successful
+  call, last error.
 
-| Integration                 | Credentials entered in the admin                                             |
-| --------------------------- | ---------------------------------------------------------------------------- |
-| Yoco                        | Secret key, webhook signing secret (registered automatically from the admin) |
-| BobPay                      | API token, account code, passphrase                                          |
-| The Courier Guy (ShipLogic) | API key, collection address and contact                                      |
-| Pudo                        | API key, default locker or collection details                                |
-| Resend                      | API key, from address                                                        |
-| SMTP                        | Host, port, username, password, from address                                 |
-| WhatsApp                    | Provider token, phone number ID, approved template names                     |
+| Integration                 | Credentials entered in the admin                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Yoco                        | Secret key, webhook signing secret (registered automatically from the admin)                                       |
+| BobPay                      | API token, account code, passphrase                                                                                |
+| The Courier Guy (ShipLogic) | API key, optional tracking webhook key, account reference. The collection address is the store address in Settings |
+| Pudo                        | None: locker parcels are booked by hand in Pudo's app and the tracking number recorded on the order                |
+| Resend                      | API key, from address                                                                                              |
+| SMTP                        | Host, port, username, password, from address                                                                       |
+| WhatsApp                    | Access token, phone number ID, approved template names and language, app secret and verify token for replies       |
 
 **Payment providers** follow the `Delicate-Engine` interface: `isEnabled`, `initiate` (create the
 hosted checkout with our order id as the idempotency key), `verifyNotification` (raw body,
@@ -312,8 +334,9 @@ headers, source IP), `refund`. Known behaviour carried over:
   not send a `signature` value, so trust rests on the source IP plus calling BobPay's validate
   endpoint with the payload. A signature mismatch is logged, not enforced.
 
-Both are tested end to end in sandbox (success, decline, cancel, back button, refresh, repeated
-webhook) before live keys are entered.
+Both are covered by integration tests (success, decline, partial amounts, repeated and replayed
+webhooks, wrong signatures). The owner has used both gateways live before; before launch, one
+low-value live order and refund per gateway confirms the keys (docs/GO-LIVE.md).
 
 **Shipping providers** share one interface: `quote(parcels, from, to)`, `book(shipment)`,
 `label(shipment)`, `track(shipment)`, `cancel(shipment)`. Checkout asks every enabled provider in
@@ -372,57 +395,85 @@ table.
 ## 8. Security and compliance
 
 - Card details only ever entered on Yoco's and BobPay's hosted pages: lowest PCI scope (SAQ A).
-- Content Security Policy, secure cookies, CSRF protection on server actions, rate limiting on
-  sign-in, checkout, coupon and quote endpoints.
-- Webhooks verified as in section 5 and replay-safe.
-- Admin routes check the `super_admin` permission on the server on every request.
-- **POPIA**: consent records, privacy policy, customer data export and deletion from the admin,
-  minimum data kept, WhatsApp opt-in explicit and separate.
-- **Consumer Protection Act**: returns policy page, personalised items excluded unless faulty,
-  stated at checkout.
-- Backups: Supabase daily backups plus point-in-time recovery on production.
+- **Content Security Policy**: scripts, styles, fonts and frames from our own origin only; the
+  browser may also call Supabase Auth. No third-party scripts. The site cannot be framed
+  (`frame-ancestors 'none'`), plus HSTS, `nosniff` and a strict referrer policy. Next.js inlines
+  its bootstrap scripts, so `script-src` allows inline scripts from our origin; moving to nonces
+  would make every page dynamic and is not worth it while no third-party script is loaded.
+- **Rate limits** per client IP, counted in Postgres so they hold across restarts: order lookup,
+  coupons, checkout, delivery quotes, payment retries, quote requests, reviews, bag changes and
+  the analytics beacon (`src/server/rate-limit.ts`). Failed attempts count. Sign-in and sign-in
+  codes are limited by Supabase Auth itself.
+- Server actions are protected against cross-site requests by Next.js (origin check); cookies
+  are `httpOnly`, `secure` and `SameSite=Lax`.
+- Webhooks verified as in section 5, stored before processing and applied once.
+- Admin pages, actions and downloads check the session and the staff table on the server on
+  every request. Changing credentials and erasing a customer need a recent password.
+- Bulk customer and order exports are written to the audit log; CSV cells that could run as
+  spreadsheet formulas are escaped.
+- Logs redact every credential field name and sensitive headers; provider request and response
+  bodies are redacted before they are stored.
+- **POPIA**: consent records, privacy policy, customer data export and erasure from the admin and
+  from the account area, minimum data kept, WhatsApp opt-in explicit and separate, STOP honoured.
+  Abandoned bag emails go only to shoppers who typed their email at checkout and always carry a
+  stop link.
+- **Consumer Protection Act and ECTA**: returns, shipping, terms and privacy pages, personalised
+  items excluded from change-of-mind returns, stated at checkout.
+- **Accessibility**: WCAG 2.1 AA checked with axe on the storefront and every admin page; the
+  Playwright smoke suite fails on serious or critical issues.
+- **Backups**: `scripts/backup.sh` dumps the store's tables and migration history and archives the
+  product photo volume nightly (runbook). A restore was rehearsed: data and migration history come
+  back and migrations then run as a no-op. Supabase's own backups cover sign-in accounts.
 
 ---
 
 ## 9. Environments and deployment
 
-| Environment | Supabase project                           | Domain             | Payments |
-| ----------- | ------------------------------------------ | ------------------ | -------- |
-| Local       | Local Postgres in Docker, or a dev project | `localhost`        | Sandbox  |
-| Staging     | `store-staging`                            | `staging.<domain>` | Sandbox  |
-| Production  | `store-production`                         | `<domain>`         | Live     |
+| Environment | Database                                         | Domain      | Payments                  |
+| ----------- | ------------------------------------------------ | ----------- | ------------------------- |
+| Local       | Local Postgres (tests create their own database) | `localhost` | Tests stub provider calls |
+| Production  | Supabase project                                 | `<domain>`  | Live                      |
 
-GitHub Actions builds one Docker image per commit. Deploying to the VPS pulls the image and runs
-`docker compose up -d` with migrations applied first. The server environment holds only:
-`DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
-`APP_ENCRYPTION_KEY`, `SENTRY_DSN`, `APP_URL`. Everything else is in the admin.
+Every push to `main` runs CI (lint, typecheck, tests against Postgres, build). Deploying is
+`./scripts/deploy.sh` on the VPS: pull, build the image, apply migrations, restart `web` and
+`worker`, wait for the health check. After a deploy, `pnpm e2e` against the live URL confirms the
+storefront, accessibility and security headers without placing an order.
+
+The server environment holds only: `APP_URL`, `NEXT_PUBLIC_SUPABASE_URL`,
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `DATABASE_URL`, `APP_ENCRYPTION_KEY` (and
+`APP_ENCRYPTION_KEYS_PREVIOUS` while rotating), optionally `LOG_LEVEL`, `SENTRY_DSN` and
+`WEB_PORT`. Everything else is in the admin.
 
 ---
 
 ## 10. Build phases
 
-Full scope is the target. Each phase ends with passing tests and a staging deploy.
+Full scope was the target. Each phase ended with lint, typecheck, the full test suite against
+Postgres and a production build passing, and a browser check of the new screens.
 
-| Phase                         | Delivers                                                                                                                                                                                            |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **0. Foundation**             | Repo, CI, Docker, Supabase projects, schema and migrations, auth (customer and admin), design system and brand tokens, admin shell, audit log, settings and encrypted credentials, job worker       |
-| **1. Catalogue**              | Products (all three kinds), variants, inventory ledger, collections, images, price breaks, baptism quotes, gift box contents and add-ons, CSV import; storefront home, collection and product pages |
-| **2. Cart and checkout**      | Cart, checkout, order creation with stock reservation, coupons, free-shipping threshold, manual EFT, order emails, unpaid-order expiry                                                              |
-| **3. Payments**               | Yoco and BobPay providers, webhooks, refunds, transactions page; sandbox end-to-end tests                                                                                                           |
-| **4. Delivery**               | Courier Guy (ShipLogic) and Pudo quotes, booking, labels, tracking; pickup; flat-rate fallback; fulfil flow; packing slips                                                                          |
-| **5. Customers**              | Accounts, magic link and Google, order history and tracking, addresses, wishlist, reorder; POPIA tools                                                                                              |
-| **6. Admin depth**            | Dashboard analytics, quotes workflow, reviews, logs pages, notifications templates, business rules UI                                                                                               |
-| **7. Design system in admin** | Page builder, sections, menus, announcement bar, FAQs, policy pages, version history                                                                                                                |
-| **8. Recovery and messaging** | Abandoned cart email and WhatsApp, review request emails                                                                                                                                            |
-| **9. Hardening and launch**   | Load test, security review, accessibility audit, backups check, live keys, go-live checklist                                                                                                        |
+| Phase                         | Delivered                                                                                                                                                                                           | Status |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| **0. Foundation**             | Repo, CI, Docker, schema and migrations, auth (customer and admin), design system and brand tokens, admin shell, audit log, settings and encrypted credentials, job worker                          | Done   |
+| **1. Catalogue**              | Products (all three kinds), variants, inventory ledger, collections, images, price breaks, baptism quotes, gift box contents and add-ons, CSV import and export; storefront catalogue pages         | Done   |
+| **2. Cart and checkout**      | Cart, checkout, order creation with stock reservation, coupons, free-shipping threshold, manual EFT, order emails, unpaid-order expiry                                                              | Done   |
+| **3. Payments**               | Yoco and BobPay providers, webhooks with replay, refunds, transactions page                                                                                                                         | Done   |
+| **4. Delivery**               | Courier Guy (ShipLogic) quotes, booking, labels, tracking webhook and polling; Pudo lockers (manual booking); studio pickup; flat-rate fallback; fulfil flow; packing slips                         | Done   |
+| **5. Customers**              | Accounts, magic link and code, Google, order history and tracking, addresses, wishlist, reorder; POPIA export and erasure                                                                           | Done   |
+| **6. Admin depth**            | Dashboard analytics, quotes workflow, reviews moderation, logs, notification templates with preview and test send, business rules UI                                                                | Done   |
+| **7. Design system in admin** | Page builder with draft, preview, publish and versions; theme and brand; menus; announcement bar; FAQs; policy pages                                                                                | Done   |
+| **8. Recovery and messaging** | Abandoned bag email and WhatsApp with signed links and opt-out, bags reopened after expired card checkouts, WhatsApp shipping updates and STOP handling, review request emails, abandoned bags page | Done   |
+| **9. Hardening and launch**   | Rate limits, CSP, security review, accessibility audit and fixes, Playwright smoke suite, load test, backup script with a rehearsed restore, go-live checklist                                      | Done   |
 
 ---
 
 ## 11. Needed from Ashley
 
+Everything is in `docs/GO-LIVE.md`, in order. In short:
+
 1. On the VPS: the `.env` values in `docs/RUNBOOK.md`, including the Supabase database password
-   (Supabase > Connect > Session pooler) and a newly generated `APP_ENCRYPTION_KEY`.
+   (Supabase > Connect > Session pooler) and a newly generated `APP_ENCRYPTION_KEY`, kept offline.
 2. The admin user created in Supabase Auth, then `grant-admin` run once (runbook).
-3. Live keys entered in Admin > Integrations: Yoco, BobPay, The Courier Guy (ShipLogic), Pudo,
-   Resend or SMTP, WhatsApp.
-4. Domain, logo and photos when ready. Placeholders until then.
+3. Live keys entered in Admin > Integrations: Yoco, BobPay, The Courier Guy (ShipLogic), Resend
+   or SMTP, and WhatsApp with its approved templates.
+4. The nightly backup in cron, copied off the server.
+5. Domain, logo and photos when ready; the policy pages read and republished.

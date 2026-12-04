@@ -6,7 +6,7 @@
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Database and auth  | Supabase project (hosted)                                                                                                                                                     |
 | `web` container    | VPS, `127.0.0.1:3100`, behind the server's existing reverse proxy                                                                                                             |
-| `worker` container | VPS, no port. Unpaid-order expiry, reminders, courier retries, log clean-up                                                                                                   |
+| `worker` container | VPS, no port. Unpaid-order expiry, emails and WhatsApp, abandoned bag reminders, review requests, courier tracking, log clean-up                                              |
 | Secrets            | Server `.env` holds only the database URL, Supabase public values and `APP_ENCRYPTION_KEY`. Payment, courier, email and WhatsApp keys are entered in **Admin > Integrations** |
 
 ## First deploy
@@ -82,6 +82,48 @@ Every notification is stored in **Admin > Logs > Webhooks** before it is process
 failed one (for example while the signing secret was wrong) can be replayed from there after the
 cause is fixed.
 
+### Delivery
+
+- **Settings > Store profile**: the store address and phone. The Courier Guy collects from this
+  address, so courier quotes and bookings need it.
+- **Admin > Integrations > The Courier Guy**: the ShipLogic API key. For instant tracking updates,
+  make up a long random auth key, save it here, and add the webhook URL shown in **Admin >
+  Shipping** in ShipLogic with that key. Without it, tracking is still checked on a schedule.
+- **Admin > Business rules > Shipping**: studio pickup address and hours, Pudo locker price and
+  fallback courier rates (used when ShipLogic does not answer).
+- **Pudo** has no API connection: when a locker order is paid, book it in the Pudo app, then use
+  _Mark shipped_ on the order with Pudo's tracking number. The customer is emailed.
+
+### Email
+
+Set up **Resend** (recommended) or **SMTP** in **Admin > Integrations**, then open **Admin >
+Notifications**, open any template and press _Send a test_. The test goes to the support email in
+**Settings > Store profile**. With no email provider, orders still work but customers get no
+emails, and **Admin > Logs** shows a warning for each one.
+
+### WhatsApp (optional)
+
+1. In Meta Business, create the app and a system user token with `whatsapp_business_messaging`.
+2. Submit message templates and wait for approval:
+   - bag reminder, body with `{{1}}` the first name and `{{2}}` the bag link;
+   - order shipped (optional), body with `{{1}}` first name, `{{2}}` order number, `{{3}}` tracking
+     link.
+3. **Admin > Integrations > WhatsApp**: phone number ID, token, the template names and their
+   language code, the app secret, and a verify token you make up. Switch it on.
+4. In the Meta app, _WhatsApp > Configuration_: paste the notification URL shown on the
+   integration card as the callback URL, with the same verify token, and subscribe to `messages`.
+   Customers who reply STOP are then opted out.
+
+Only customers who ticked the WhatsApp box at checkout are messaged.
+
+### Before opening
+
+- **Admin > Design > Pages**: read the terms, returns, privacy and shipping pages, change what
+  does not fit, and publish each one. The dashboard checklist marks them done.
+- **Admin > Business rules > Marketing**: abandoned bag reminders are on by default (email after
+  1 hour and 1 day, WhatsApp after 1 hour). Turn them off there if you prefer.
+- Work through `docs/GO-LIVE.md`.
+
 ### Supabase settings
 
 - **Authentication > URL Configuration**: Site URL = `APP_URL`; add `APP_URL/**` to Redirect URLs.
@@ -139,6 +181,20 @@ ssh you@your-vps "cd /opt/born-again-collective && ./scripts/deploy.sh"
 The script pulls `main`, builds the image, applies migrations, restarts `web` and `worker`, and
 waits for `/api/health`.
 
+Then, from your machine, run the smoke tests against the live site. They browse, fill a bag and open
+checkout, check accessibility and the security headers, and never place an order. First time only:
+
+```powershell
+pnpm install
+pnpm exec playwright install chromium
+```
+
+Each time:
+
+```powershell
+$env:E2E_BASE_URL = "https://your-domain"; pnpm e2e
+```
+
 ## Day to day
 
 | Task            | Command (on the VPS, in `/opt/born-again-collective`)                                                                |
@@ -152,6 +208,47 @@ waits for `/api/health`.
 
 Failed background jobs, webhook history, provider API calls and the audit trail are all in
 **Admin > Logs**. Dead jobs can be retried from there.
+
+## Backups
+
+`scripts/backup.sh` writes two files to `/opt/backups/bac` (change with `BACKUP_DIR`) and keeps 14
+days (`BACKUP_KEEP_DAYS`):
+
+- `db-<time>.dump`: the store's tables and migration history (`pg_dump` custom format);
+- `media-<time>.tar.gz`: the product photo volume.
+
+Supabase's own daily backups cover sign-in accounts; check they are on for the project's plan.
+
+Run it nightly from cron on the VPS (`crontab -e`):
+
+```bash
+17 2 * * * cd /opt/born-again-collective && ./scripts/backup.sh >> /var/log/bac-backup.log 2>&1
+```
+
+Copy the folder off the server too (for example `rclone` to cloud storage, or pull it to your
+machine with `scp`): a backup on the same disk does not survive losing the disk.
+
+### Restoring
+
+Into an empty database (a new Supabase project, or after a disaster):
+
+```bash
+docker run --rm -i --network host -e DATABASE_URL postgres:17-alpine \
+  pg_restore --dbname "$DATABASE_URL" --no-owner --no-privileges < /opt/backups/bac/db-<time>.dump
+docker compose -f compose.prod.yml run --rm migrate
+```
+
+One error, `schema "public" already exists`, is expected. The migrate step should report nothing to
+apply. Photos:
+
+```bash
+docker run --rm -v born-again-collective_media:/media -v /opt/backups/bac:/in alpine \
+  tar -xzf /in/media-<time>.tar.gz -C /media
+```
+
+If the restore went into a new Supabase project, create your admin user again and run
+`grant-admin`; customers simply sign in again with their email and are linked to their history.
+Integration keys open only with the same `APP_ENCRYPTION_KEY`.
 
 ## Rotating the encryption key
 
