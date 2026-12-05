@@ -12,6 +12,7 @@ import { getSetting } from "@/server/settings/service";
 import { parcelsFor } from "./packing";
 import "./register";
 import { rateProviders } from "./providers";
+import { pudoCheckoutRate } from "./pudo";
 import type { Rate } from "./types";
 
 const QUOTE_MINUTES = 30;
@@ -43,17 +44,33 @@ export function addressKey(a: Address | null, lockerId?: string): string {
 const withTimeout = <T>(p: Promise<T>, ms: number) =>
   Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error("Timed out")), ms))]);
 
-/**
- * Delivery choices for a cart and address. Live courier prices when the courier answers in time,
- * the admin's flat rates when it does not, so checkout never stalls. Each option is stored as a
- * quote the order must reference, so the price charged is the price shown.
- */
+export interface DeliveryChoices {
+  options: DeliveryOption[];
+  /** Why Pudo is not offered, when Pudo said the order cannot go in that locker. */
+  pudoUnavailable: string | null;
+}
+
+/** Delivery choices for a cart and address. See `getDeliveryChoices`. */
 export async function getDeliveryOptions(
   db: DbOrTx,
   cart: CartView,
   address: Address | null,
   opts: { lockerId?: string; lockerName?: string } = {},
 ): Promise<DeliveryOption[]> {
+  return (await getDeliveryChoices(db, cart, address, opts)).options;
+}
+
+/**
+ * Delivery choices for a cart and address. Live courier prices when the courier answers in time,
+ * the admin's flat rates when it does not, so checkout never stalls. Each option is stored as a
+ * quote the order must reference, so the price charged is the price shown.
+ */
+export async function getDeliveryChoices(
+  db: DbOrTx,
+  cart: CartView,
+  address: Address | null,
+  opts: { lockerId?: string; lockerName?: string } = {},
+): Promise<DeliveryChoices> {
   const [pickup, pudo, fallbackRates, freeRule] = await Promise.all([
     getSetting(db, "shipping.pickup"),
     getSetting(db, "shipping.pudo"),
@@ -61,6 +78,7 @@ export async function getDeliveryOptions(
     getSetting(db, "shipping.free_threshold"),
   ]);
   const rates: (Rate & { fallback: boolean; detail?: string })[] = [];
+  let pudoUnavailable: string | null = null;
   if (pickup.enabled) {
     rates.push({
       method: "pickup",
@@ -107,9 +125,24 @@ export async function getDeliveryOptions(
     // A courier not set up at all still gets the admin's flat rate.
     if (!rates.some((r) => r.method === "courier_guy"))
       rates.push(fallbackRate("courier_guy", address, fallbackRates));
-    // Pudo charges a fixed price per box size, so its rate is the admin's Pudo price, not a fallback.
-    if (pudo.enabled && opts.lockerId)
-      rates.push({ ...fallbackRate("pudo", address, fallbackRates, opts.lockerName), fallback: false });
+    if (pudo.enabled && opts.lockerId) {
+      // With Pudo set up in Integrations: Pudo's live price for the box this order fits, plus the
+      // store's markup. Without it, the admin's Pudo price, which is the price and not a fallback.
+      let live: Awaited<ReturnType<typeof pudoCheckoutRate>> = null;
+      let failed = false;
+      try {
+        live = await withTimeout(
+          pudoCheckoutRate(db, { lockerId: opts.lockerId, parcels, correlationId: cart.id }),
+          LIVE_TIMEOUT_MS,
+        );
+      } catch (err) {
+        failed = true;
+        logger.warn({ err, method: "pudo" }, "live delivery rate failed, using fallback");
+      }
+      if (live?.kind === "rate") rates.push({ ...live.rate, fallback: false, detail: opts.lockerName });
+      else if (live?.kind === "unavailable") pudoUnavailable = live.reason;
+      else rates.push({ ...fallbackRate("pudo", address, fallbackRates, opts.lockerName), fallback: failed });
+    }
   }
   const after = cart.totals.subtotalCents - cart.totals.discountCents;
   const couponFree = Boolean(cart.coupon?.ok && cart.coupon.freeShipping);
@@ -130,6 +163,7 @@ export async function getDeliveryOptions(
             serviceCode: r.serviceCode,
             serviceName: r.serviceName,
             amountCents: r.amount,
+            costCents: r.costCents ?? null,
             fallback: r.fallback,
             estimate: r.estimate ?? null,
             addressKey: key,
@@ -149,10 +183,11 @@ export async function getDeliveryOptions(
     estimate: r.estimate ?? null,
     detail: r.detail ?? null,
   }));
-  return out.sort(
+  const options = out.sort(
     (a, b) =>
       (a.method === "pickup" ? 1 : 0) - (b.method === "pickup" ? 1 : 0) || a.amountCents - b.amountCents,
   );
+  return { options, pudoUnavailable };
 }
 
 function fallbackRate(
@@ -217,6 +252,7 @@ export async function claimQuote(
     serviceCode: q.serviceCode,
     serviceName: q.serviceName,
     amountCents: q.amountCents,
+    ...(q.costCents !== null ? { costCents: q.costCents } : {}),
     fallback: q.fallback,
     estimate: q.estimate ?? undefined,
     locker: q.method === "pudo" ? locker : undefined,

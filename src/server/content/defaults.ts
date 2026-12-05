@@ -143,7 +143,7 @@ We deliver across South Africa.
 
 ## Options
 - **The Courier Guy** to your door. The cost is calculated at checkout from your address and parcel size.
-- **Pudo locker** near you, at a flat rate.
+- **Pudo locker** near you, priced by the size of your parcel.
 - **Collect** from our studio, free, where offered.
 
 ## Times

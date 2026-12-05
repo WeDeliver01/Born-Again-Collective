@@ -144,12 +144,32 @@ export const settingDefinitions = {
     group: "Shipping",
     label: "Pudo lockers",
     description:
-      "Let customers collect from a Pudo locker. They name their locker at checkout and pay the Pudo flat rate under Courier fallback rates. You book the parcel in the Pudo portal and enter the tracking number on the order.",
-    schema: z.object({
-      enabled: z.boolean(),
-      finderUrl: z.union([z.url(), z.literal("")]),
-    }),
-    default: { enabled: false, finderUrl: "https://www.pudo.co.za" },
+      "Let customers collect from a Pudo locker. With Pudo switched on in Integrations, customers search for their locker at checkout and pay Pudo's live price for the box their order fits in, plus your markup below; you book, print labels and track from the order. Without it, customers type their locker's name, pay the Pudo flat rate under Courier fallback rates, and you book in the Pudo portal. The flat rate is also used if Pudo does not answer in time.",
+    schema: z
+      .object({
+        enabled: z.boolean(),
+        finderUrl: z.union([z.url(), z.literal("")]),
+        // Defaults so a value saved before these existed (or sent without them) stays valid.
+        /** How parcels reach Pudo: a courier collects from the store address, or you drop them at a locker. */
+        origin: z.enum(["collect", "dropoff"]).default("collect"),
+        originLockerId: z.string().trim().max(20).default(""),
+        markupPercent: z.number().int().min(0).max(300).default(0),
+        markupFlatCents: cents.default(0),
+        roundUpToCents: cents.max(10_000).default(0),
+      })
+      .refine((v) => v.origin !== "dropoff" || v.originLockerId.length > 0, {
+        path: ["originLockerId"],
+        message: "Enter the code of the locker you drop parcels at",
+      }),
+    default: {
+      enabled: false,
+      finderUrl: "https://www.pudo.co.za",
+      origin: "collect",
+      originLockerId: "",
+      markupPercent: 0,
+      markupFlatCents: 0,
+      roundUpToCents: 0,
+    },
   },
   "accounts.signin": {
     group: "Customers",

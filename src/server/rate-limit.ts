@@ -18,6 +18,7 @@ export const LIMITS = {
   placeOrder: { max: 10, windowSeconds: 15 * 60 },
   retryPayment: { max: 15, windowSeconds: 15 * 60 },
   deliveryOptions: { max: 40, windowSeconds: 10 * 60 },
+  lockerSearch: { max: 120, windowSeconds: 10 * 60 },
   saveContact: { max: 60, windowSeconds: 10 * 60 },
   addToCart: { max: 120, windowSeconds: 10 * 60 },
   requestQuote: { max: 5, windowSeconds: 60 * 60 },

@@ -9,12 +9,15 @@ import { loadCart } from "@/server/cart/service";
 import { rememberAddress } from "@/server/customers/service";
 import { getCustomer } from "@/server/customers/session";
 import { once, submissionKey } from "@/server/idempotency";
+import { getIntegrationCredentials } from "@/server/integrations/service";
 import { logger } from "@/server/logger";
 import { orderPath } from "@/server/orders/context";
 import { addressSchema, type CreatedOrder, createOrderFromCart } from "@/server/orders/create";
 import { startPayment } from "@/server/payments/start";
 import { clientIp } from "@/server/request-ip";
-import { type DeliveryOption, getDeliveryOptions } from "@/server/shipping/options";
+import { getSetting } from "@/server/settings/service";
+import { type DeliveryOption, getDeliveryChoices } from "@/server/shipping/options";
+import { findLocker, type LockerMatch, searchLockers } from "@/server/shipping/pudo";
 import { limitStore, runStore, type StoreState } from "./action";
 
 const contactSchema = z.object({
@@ -46,6 +49,71 @@ export interface DeliveryResult {
   ok: boolean;
   message: string;
   options: DeliveryOption[];
+  /** Why there is no Pudo option for this bag, when Pudo said so (too big for a locker). */
+  lockerNotice?: string;
+}
+
+/** Whether checkout searches Pudo's own locker list (Pudo set up in Integrations and switched on). */
+async function lockerSearchOn(): Promise<boolean> {
+  const db = getDb();
+  const [pudo, creds] = await Promise.all([
+    getSetting(db, "shipping.pudo"),
+    getIntegrationCredentials(db, "pudo"),
+  ]);
+  return pudo.enabled && Boolean(creds?.config.apiKey);
+}
+
+export interface LockerSearchResult {
+  ok: boolean;
+  message: string;
+  lockers: LockerMatch[];
+}
+
+/** Pudo lockers for the checkout picker, by name, area or postal code, or nearest to the customer. */
+export async function searchLockersAction(input: {
+  query?: string;
+  lat?: number;
+  lng?: number;
+}): Promise<LockerSearchResult> {
+  const parsed = z
+    .object({
+      query: z.string().trim().max(80).optional(),
+      lat: z.number().min(-90).max(90).optional(),
+      lng: z.number().min(-180).max(180).optional(),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Search for a locker by name or area.", lockers: [] };
+  const blocked = await limitStore("lockerSearch");
+  if (blocked) return { ok: false, message: blocked.message, lockers: [] };
+  if (!(await lockerSearchOn()))
+    return { ok: false, message: "Locker search is not available.", lockers: [] };
+  try {
+    return { ok: true, message: "", lockers: await searchLockers(getDb(), parsed.data) };
+  } catch (err) {
+    logger.warn({ err }, "pudo locker search failed");
+    return { ok: false, message: "Lockers could not be loaded. Please try again in a minute.", lockers: [] };
+  }
+}
+
+/**
+ * The locker as Pudo names it. With locker search on, a locker Pudo does not list is refused and
+ * the name and address come from Pudo, never from the browser. If Pudo's list cannot be loaded
+ * right now, the locker the customer picked is kept, so a Pudo outage never loses a sale; the
+ * admin books by its code either way.
+ */
+async function resolveLocker(
+  id: string,
+  posted: { name: string; address: string },
+): Promise<{ id: string; name: string; address: string } | null> {
+  if (!(await lockerSearchOn())) return { id, ...posted };
+  let l: Awaited<ReturnType<typeof findLocker>>;
+  try {
+    l = await findLocker(getDb(), id);
+  } catch (err) {
+    logger.warn({ err }, "pudo locker list unavailable, keeping the customer's locker");
+    return { id, name: posted.name || id, address: posted.address };
+  }
+  return l ? { id: l.code, name: l.name, address: l.address } : null;
 }
 
 export async function deliveryOptionsAction(input: {
@@ -63,11 +131,21 @@ export async function deliveryOptionsAction(input: {
   const db = getDb();
   const cart = await loadCart(db, cartId);
   if (!cart) return { ok: false, message: "Your bag has expired.", options: [] };
-  const options = await getDeliveryOptions(db, cart, address ? address.data : null, {
-    lockerId: input.lockerId,
-    lockerName: input.lockerName,
+  const locker = input.lockerId
+    ? await resolveLocker(input.lockerId.slice(0, 60), { name: input.lockerName ?? "", address: "" })
+    : null;
+  if (input.lockerId && !locker)
+    return { ok: false, message: "Choose your locker from the list.", options: [] };
+  const { options, pudoUnavailable } = await getDeliveryChoices(db, cart, address ? address.data : null, {
+    lockerId: locker?.id,
+    lockerName: locker?.name,
   });
-  return { ok: true, message: "", options };
+  return {
+    ok: true,
+    message: "",
+    options,
+    ...(pudoUnavailable ? { lockerNotice: pudoUnavailable } : {}),
+  };
 }
 
 function field(form: FormData, name: string) {
@@ -105,6 +183,19 @@ async function placeOrder(cartId: string, form: FormData): Promise<StoreState> {
           postalCode: field(form, "address.postalCode"),
         };
   const lockerId = field(form, "lockerId");
+  const locker = lockerId
+    ? await resolveLocker(lockerId.slice(0, 60), {
+        name: field(form, "lockerName"),
+        address: field(form, "lockerAddress"),
+      })
+    : undefined;
+  if (lockerId && !locker)
+    return {
+      ok: false,
+      message: "Choose your locker from the list.",
+      fieldErrors: { locker: "Choose a locker" },
+      at: Date.now(),
+    };
   const customer = await getCustomer();
   const result = await runStore(async (tx) => {
     const order = await createOrderFromCart(
@@ -117,9 +208,7 @@ async function placeOrder(cartId: string, form: FormData): Promise<StoreState> {
         lastName: field(form, "lastName"),
         address: address as never,
         quoteId: field(form, "quoteId"),
-        locker: lockerId
-          ? { id: lockerId, name: field(form, "lockerName"), address: field(form, "lockerAddress") }
-          : undefined,
+        locker: locker ?? undefined,
         paymentMethod: field(form, "paymentMethod") as never,
         note: field(form, "note"),
         whatsappOptIn: form.get("whatsappOptIn") === "on",

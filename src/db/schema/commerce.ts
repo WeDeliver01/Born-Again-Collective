@@ -230,6 +230,8 @@ export interface DeliverySelection {
   amountCents: number;
   /** True when the courier's API did not answer and an admin flat rate was used. */
   fallback: boolean;
+  /** The courier's own price at checkout, before markup, when known. */
+  costCents?: number;
   estimate?: string;
   locker?: { id: string; name: string; address: string };
 }

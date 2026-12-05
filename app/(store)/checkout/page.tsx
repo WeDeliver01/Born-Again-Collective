@@ -6,6 +6,7 @@ import { readCartId } from "@/server/cart/cookie";
 import { loadCart } from "@/server/cart/service";
 import { listAddresses } from "@/server/customers/service";
 import { getCustomer } from "@/server/customers/session";
+import { getIntegrationCredentials } from "@/server/integrations/service";
 import { availablePaymentMethods, PAYMENT_LABELS } from "@/server/payments/methods";
 import { PROVINCES } from "@/server/settings/registry";
 import { getSetting } from "@/server/settings/service";
@@ -40,12 +41,13 @@ export default async function CheckoutPage() {
   const db = getDb();
   const cart = id ? await loadCart(db, id) : null;
   if (!cart || cart.lines.length === 0 || cart.hasProblems) redirect("/cart");
-  const [methods, pickup, pudo, vat, window] = await Promise.all([
+  const [methods, pickup, pudo, vat, window, pudoApi] = await Promise.all([
     availablePaymentMethods(db),
     getSetting(db, "shipping.pickup"),
     getSetting(db, "shipping.pudo"),
     getSetting(db, "tax.vat"),
     getSetting(db, "orders.payment_window"),
+    getIntegrationCredentials(db, "pudo"),
   ]);
   const customer = await getCustomer();
   const saved = customer ? await listAddresses(db, customer.id) : [];
@@ -98,7 +100,11 @@ export default async function CheckoutPage() {
               : PAYMENT_DETAIL[m]!,
         }))}
         pickup={pickup}
-        lockers={{ enabled: pudo.enabled, finderUrl: pudo.finderUrl }}
+        lockers={{
+          enabled: pudo.enabled,
+          finderUrl: pudo.finderUrl,
+          search: pudo.enabled && Boolean(pudoApi?.config.apiKey),
+        }}
         subtotalCents={cart.totals.subtotalCents}
         discountCents={cart.totals.discountCents}
         vatRatePercent={vat.enabled ? vat.ratePercent : null}

@@ -19,6 +19,11 @@ export function redact(value: unknown, depth = 0): unknown {
   return value;
 }
 
+/** A URL for the call log, with credentials in the query string (key, api_key, token...) hidden. */
+export function redactUrl(url: string): string {
+  return url.replace(/([?&](?:[a-z_]*key|token|secret|signature)=)[^&]+/gi, "$1[redacted]");
+}
+
 export class ProviderError extends Error {
   constructor(
     message: string,
@@ -103,7 +108,7 @@ export async function callApi<T = unknown>(db: DbOrTx, req: ApiRequest): Promise
         integration: req.integration,
         operation: req.operation,
         method: req.method,
-        url: req.url.replace(/([?&](?:key|token|secret|signature)=)[^&]+/gi, "$1[redacted]"),
+        url: redactUrl(req.url),
         statusCode: status,
         durationMs: Date.now() - started,
         ok: error === null,

@@ -1,0 +1,1 @@
+ALTER TABLE "checkout_quotes" ADD COLUMN "cost_cents" integer;

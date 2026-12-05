@@ -71,7 +71,7 @@ function slContact(a: Pick<Address, "firstName" | "lastName" | "phone">, email?:
 }
 
 /** The studio, from Store profile. Null until the admin has filled in the address. */
-function senderAddress(p: StoreProfile): Address | null {
+export function senderAddress(p: StoreProfile): Address | null {
   if (!p.addressLine1 || !p.city || !p.province || !p.postalCode) return null;
   return {
     firstName: p.name,
@@ -348,7 +348,13 @@ export async function courierGuyLabelUrl(db: DbOrTx, shipmentId: string): Promis
 export async function cancelCourierGuy(db: Db, actor: Actor, shipmentId: string, reason: string) {
   const [s] = await db.select().from(schema.shipments).where(eq(schema.shipments.id, shipmentId));
   if (!s) throw new OrderError("Shipment not found");
-  if (s.provider === "courier_guy" && s.trackingReference && s.status !== "cancelled") {
+  // Only bookings made from here are cancelled with ShipLogic; one recorded by hand has no id there.
+  if (
+    s.provider === "courier_guy" &&
+    s.providerShipmentId &&
+    s.trackingReference &&
+    s.status !== "cancelled"
+  ) {
     if (s.status !== "booked")
       throw new OrderError("The courier already has this parcel. Contact them to stop it.");
     const creds = await credsOrThrow(db);
