@@ -119,7 +119,7 @@ We respect your privacy and handle your personal information in line with the Pr
 To process and deliver your orders, to send order and delivery updates, to answer your questions, and, only if you agree, to send you WhatsApp messages.
 
 ## Who we share it with
-Only with the companies needed to complete your order: our payment providers (Yoco, BobPay), our couriers (The Courier Guy, Pudo) and our email provider. We never sell your information.
+Only with the companies needed to complete your order: our payment providers (Yoco, BobPay), our courier (Pudo) and our email provider. We never sell your information.
 
 ## How long we keep it
 Order records are kept for as long as tax law requires. Everything else is deleted when you ask us to, or when you delete your account.
@@ -142,12 +142,12 @@ You may ask what information we hold about you, ask us to correct it, or ask us 
 We deliver across South Africa.
 
 ## Options
-- **The Courier Guy** to your door. The cost is calculated at checkout from your address and parcel size.
+- **Pudo to your door**. The cost is calculated at checkout from your address and parcel size.
 - **Pudo locker** near you, priced by the size of your parcel.
 - **Collect** from our studio, free, where offered.
 
 ## Times
-In-stock items usually leave within 2 working days of payment. Personalised items take longer to make; the time is shown on the product. Courier delivery then takes 1 to 4 working days depending on where you are.
+In-stock items usually leave within 2 working days of payment. Personalised items take longer to make; the time is shown on the product. Pudo delivery then takes 1 to 4 working days depending on where you are.
 
 ## Tracking
 You receive a tracking link by email as soon as your parcel is booked, and you can follow your order from the link in your confirmation email.

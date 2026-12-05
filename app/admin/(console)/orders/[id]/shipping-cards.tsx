@@ -3,16 +3,13 @@ import { ActionForm } from "@/admin/action-form";
 import { getDb, schema } from "@/db/client";
 import { getIntegrationCredentials } from "@/server/integrations/service";
 import { getSetting } from "@/server/settings/service";
-import { courierGuyRates } from "@/server/shipping/courier-guy";
 import { parcelsForOrder } from "@/server/shipping/packing";
-import { type PudoQuote, pudoQuoteForOrder } from "@/server/shipping/pudo";
+import { type PudoQuote, pudoDoorQuoteForOrder, pudoQuoteForOrder } from "@/server/shipping/pudo";
 import { CARRIER_NAMES, SHIPMENT_STATUS_LABELS } from "@/server/shipping/shipments";
-import type { Rate } from "@/server/shipping/types";
 import { Field, Input, Select } from "@/ui/form";
 import { formatDateTime, formatMoney } from "@/ui/format";
 import { Badge, Card, CardHeader } from "@/ui/surface";
 import {
-  bookCourierAction,
   bookPudoAction,
   cancelShipmentAction,
   manualShipmentAction,
@@ -31,7 +28,7 @@ const fmtParcel = (p: {
 }) =>
   `${p.description ? `${p.description}, ` : ""}${Math.round(p.lengthMm / 10)} × ${Math.round(p.widthMm / 10)} × ${Math.round(p.heightMm / 10)} cm, ${(p.weightGrams / 1000).toFixed(1)} kg`;
 
-/** Getting a paid order out of the door: courier booking, a shipment booked elsewhere, or collection. */
+/** Getting a paid order out of the door: Pudo booking, a shipment booked elsewhere, or collection. */
 export async function FulfilmentCard({ order: o }: { order: Order }) {
   const hasActiveShipment = (
     await getDb()
@@ -51,37 +48,19 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
   if (!steps.length && !canShip) return null;
 
   const db = getDb();
-  const isCourier = o.delivery?.method === "courier_guy";
   const locker = o.delivery?.method === "pudo" ? o.delivery.locker : undefined;
+  const door = o.delivery?.method === "pudo_door" ? o.shippingAddress : null;
+  const isPudo = Boolean(locker || door);
+  const pudoTo = locker
+    ? `${locker.name}${locker.address ? `, ${locker.address}` : ""}`
+    : door
+      ? `the customer's door, ${[door.line1, door.suburb, door.city, door.postalCode].filter(Boolean).join(", ")}`
+      : "";
   let pudoReady = false;
   let pudoQuote: PudoQuote | null = null;
   let pudoOrigin: { origin: "collect" | "dropoff"; originLockerId: string } | null = null;
-  let rates: Rate[] = [];
   let parcels: Awaited<ReturnType<typeof parcelsForOrder>> = [];
-  let courierReady = false;
-  let defaultCode = "";
-  if (canShip && isCourier) {
-    const [creds, booking] = await Promise.all([
-      getIntegrationCredentials(db, "courier_guy"),
-      getSetting(db, "shipping.booking"),
-    ]);
-    courierReady = Boolean(creds);
-    parcels = await parcelsForOrder(db, o.id);
-    defaultCode =
-      o.delivery?.serviceCode && !o.delivery.serviceCode.endsWith("-flat")
-        ? o.delivery.serviceCode
-        : booking.defaultServiceCode;
-    if (courierReady && o.shippingAddress)
-      rates =
-        (await courierGuyRates(db, {
-          address: o.shippingAddress,
-          parcels,
-          declaredValueCents: o.subtotalCents - o.discountCents,
-          correlationId: o.number,
-        }).catch(() => null)) ?? [];
-  }
-
-  if (canShip && locker) {
+  if (canShip && isPudo) {
     const [creds, setting] = await Promise.all([
       getIntegrationCredentials(db, "pudo"),
       getSetting(db, "shipping.pudo"),
@@ -89,7 +68,11 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
     pudoReady = Boolean(creds);
     pudoOrigin = setting;
     parcels = await parcelsForOrder(db, o.id);
-    if (pudoReady) pudoQuote = await pudoQuoteForOrder(db, o.id, locker.id).catch(() => null);
+    if (pudoReady)
+      pudoQuote = await (locker
+        ? pudoQuoteForOrder(db, o.id, locker.id)
+        : pudoDoorQuoteForOrder(db, o.id)
+      ).catch(() => null);
   }
   const paid = o.shippingCents;
 
@@ -102,88 +85,31 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
             ? pudoReady
               ? `Pudo locker: ${locker.name} (${locker.id}).`
               : `Pudo locker: ${locker.name}. Book it in the Pudo portal, then record the tracking number below.`
-            : undefined
+            : canShip && door
+              ? pudoReady
+                ? "Pudo to the customer's door."
+                : "Pudo to the customer's door. Switch on Pudo in Integrations to book from here, or book it in the Pudo portal and record the tracking number below."
+              : undefined
         }
       />
       <div className="space-y-8 px-6 py-6">
-        {canShip && isCourier ? (
-          courierReady ? (
-            <section className="space-y-3">
-              <h3 className="text-[15px] font-medium">Book The Courier Guy</h3>
-              <p className="text-[13px] text-muted">
-                {parcels.length === 1 ? "1 parcel" : `${parcels.length} parcels`}:{" "}
-                {parcels.map(fmtParcel).join("; ")}. Set up boxes in Shipping to change how orders are packed.
-                The customer paid {formatMoney(o.shippingCents)} for delivery.
-              </p>
-              <ActionForm
-                action={bookCourierAction.bind(null, o.id)}
-                submitLabel="Book courier"
-                variant="gold"
-                confirm="Book The Courier Guy for this order?"
-              >
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field label="Service" htmlFor="serviceCode">
-                    {rates.length ? (
-                      <Select
-                        id="serviceCode"
-                        name="serviceCode"
-                        defaultValue={
-                          rates.some((r) => r.serviceCode === defaultCode)
-                            ? defaultCode
-                            : rates[0]!.serviceCode
-                        }
-                      >
-                        {rates.map((r) => (
-                          <option key={r.serviceCode} value={r.serviceCode}>
-                            {r.serviceName.replace("The Courier Guy, ", "")} · {formatMoney(r.amountCents)}
-                            {r.estimate ? ` · ${r.estimate}` : ""}
-                          </option>
-                        ))}
-                      </Select>
-                    ) : (
-                      <Input
-                        id="serviceCode"
-                        name="serviceCode"
-                        defaultValue={defaultCode}
-                        placeholder="ECO"
-                      />
-                    )}
-                  </Field>
-                  <Field label="Note for the driver at delivery (optional)" htmlFor="instructions">
-                    <Input id="instructions" name="instructions" maxLength={240} />
-                  </Field>
-                </div>
-                {!rates.length ? (
-                  <p className="text-[13px] text-muted">
-                    Live prices did not load, so enter a ShipLogic service level code. ShipLogic will still
-                    price it.
-                  </p>
-                ) : null}
-              </ActionForm>
-            </section>
-          ) : (
-            <p className="text-sm text-muted">
-              Switch on The Courier Guy in Integrations to book from here, or record a shipment you booked
-              elsewhere below.
-            </p>
-          )
-        ) : null}
-
-        {canShip && locker && pudoReady ? (
+        {canShip && isPudo && pudoReady ? (
           <section className="space-y-3">
             <h3 className="text-[15px] font-medium">Book Pudo</h3>
             <div className="space-y-1 text-[13px] text-muted">
               <p>
-                To {locker.name}
-                {locker.address ? `, ${locker.address}` : ""}.{" "}
-                {parcels.length === 1 ? "1 parcel" : `${parcels.length} parcels`}:{" "}
+                To {pudoTo}. {parcels.length === 1 ? "1 parcel" : `${parcels.length} parcels`}:{" "}
                 {parcels.map(fmtParcel).join("; ")}.
               </p>
               {pudoQuote?.kind === "price" ? (
                 <p>
                   Pudo charges {formatMoney(pudoQuote.price.costCents)} now
-                  {pudoQuote.price.boxName ? ` for a ${pudoQuote.price.boxName} box` : ""}. The customer paid{" "}
-                  {formatMoney(paid)} for delivery
+                  {pudoQuote.price.boxName
+                    ? ` for a ${pudoQuote.price.boxName} box`
+                    : door
+                      ? ` for ${pudoQuote.price.serviceName}`
+                      : ""}
+                  . The customer paid {formatMoney(paid)} for delivery
                   {paid >= pudoQuote.price.costCents
                     ? `, so you keep ${formatMoney(paid - pudoQuote.price.costCents)}.`
                     : `, ${formatMoney(pudoQuote.price.costCents - paid)} less than Pudo's price.`}
@@ -193,7 +119,7 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
                 </p>
               ) : pudoQuote?.kind === "unavailable" ? (
                 <p className="text-danger">
-                  {pudoQuote.reason} Send it by courier and record it below instead.
+                  {pudoQuote.reason} Book it in the Pudo portal or with another courier and record it below.
                 </p>
               ) : (
                 <p>Pudo's price did not load. You can still book; Pudo prices it when it books.</p>
@@ -209,7 +135,7 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
                 action={bookPudoAction.bind(null, o.id)}
                 submitLabel="Book Pudo"
                 variant="gold"
-                confirm={`Book Pudo to ${locker.name} for this order?`}
+                confirm={`Book Pudo to ${locker ? locker.name : "the customer's door"} for this order?`}
               />
             ) : null}
           </section>
@@ -225,13 +151,8 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
             >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Courier" htmlFor="carrier">
-                  <Select
-                    id="carrier"
-                    name="carrier"
-                    defaultValue={o.delivery?.method === "pudo" ? "pudo" : "courier_guy"}
-                  >
+                  <Select id="carrier" name="carrier" defaultValue="pudo">
                     <option value="pudo">Pudo</option>
-                    <option value="courier_guy">The Courier Guy</option>
                     <option value="other">Other</option>
                   </Select>
                 </Field>
@@ -343,16 +264,6 @@ export async function ShipmentsCard({ orderId }: { orderId: string }) {
                 </Badge>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                {s.provider === "courier_guy" && s.providerShipmentId ? (
-                  <a
-                    href={`/admin/shipments/${s.id}/label`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline"
-                  >
-                    Print label
-                  </a>
-                ) : null}
                 {s.provider === "pudo" && s.providerShipmentId ? (
                   <>
                     <a
@@ -378,8 +289,8 @@ export async function ShipmentsCard({ orderId }: { orderId: string }) {
                     {s.trackingUrl.includes("/orders/") ? "Customer's order page" : "Tracking link"}
                   </a>
                 ) : null}
-                {((s.provider === "courier_guy" && s.trackingReference) ||
-                  (s.provider === "pudo" && s.providerShipmentId)) &&
+                {s.provider === "pudo" &&
+                s.providerShipmentId &&
                 !["delivered", "cancelled"].includes(s.status) ? (
                   <ActionForm
                     action={trackNowAction.bind(null, orderId, s.id)}
@@ -393,10 +304,10 @@ export async function ShipmentsCard({ orderId }: { orderId: string }) {
                     submitLabel="Cancel shipment"
                     variant="danger"
                     confirm={
-                      s.provider === "courier_guy" && s.providerShipmentId
-                        ? "Cancel this booking with The Courier Guy?"
-                        : s.provider === "pudo" && s.providerShipmentId
-                          ? "Cancel this booking with Pudo?"
+                      s.provider === "pudo" && s.providerShipmentId
+                        ? "Cancel this booking with Pudo?"
+                        : s.provider === "courier_guy" && s.providerShipmentId
+                          ? "This only marks it cancelled here. Cancel it with The Courier Guy yourself. Continue?"
                           : "Mark this shipment cancelled?"
                     }
                   />

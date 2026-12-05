@@ -53,7 +53,7 @@ async function cartWith(variantId: string, quantity: number) {
 async function checkout(cartId: string, over: Partial<CheckoutInput> = {}) {
   const cart = await loadCart(db, cartId);
   const courier = cart
-    ? (await getDeliveryOptions(db, cart, address)).find((o) => o.method === "courier_guy")!
+    ? (await getDeliveryOptions(db, cart, address)).find((o) => o.method === "pudo_door")!
     : { quoteId: "00000000-0000-4000-8000-000000000000" };
   return db.transaction((tx) =>
     createOrderFromCart(tx, cartId, {
@@ -93,7 +93,7 @@ describe("checkout and order lifecycle", () => {
       email: "thandi@example.com",
       shippingCents: 12_000,
     });
-    expect(o!.delivery).toMatchObject({ method: "courier_guy", fallback: true });
+    expect(o!.delivery).toMatchObject({ method: "pudo_door", serviceCode: "pudo-door-flat" });
     expect((await variant(v.id)).reserved).toBe(2);
     const [cart] = await db.select().from(T.carts).where(eq(T.carts.id, cartId));
     expect(cart).toMatchObject({ status: "converted", convertedOrderId: order.orderId });
@@ -224,7 +224,7 @@ describe("checkout and order lifecycle", () => {
     await updateSetting(db, actor, "shipping.free_threshold", {
       enabled: true,
       thresholdCents: 60_000,
-      methods: ["courier_guy"],
+      methods: ["pudo_door"],
     });
     const tee = await makeTee(db, {}, 3);
     const order = await checkout(await cartWith(tee.variants[0]!.id, 2));
@@ -235,7 +235,7 @@ describe("checkout and order lifecycle", () => {
     const tee = await makeTee(db, {}, 3);
     const cartId = await cartWith(tee.variants[0]!.id, 1);
     const cart = (await loadCart(db, cartId))!;
-    const q = (await getDeliveryOptions(db, cart, address)).find((o) => o.method === "courier_guy")!;
+    const q = (await getDeliveryOptions(db, cart, address)).find((o) => o.method === "pudo_door")!;
     await expect(
       checkout(cartId, { quoteId: q.quoteId, address: { ...address, line1: "99 Other Road" } }),
     ).rejects.toThrow(/address changed/);

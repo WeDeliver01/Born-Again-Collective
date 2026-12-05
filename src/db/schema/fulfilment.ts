@@ -55,6 +55,7 @@ export const shipments = pgTable(
     orderId: uuid("order_id")
       .notNull()
       .references(() => orders.id, { onDelete: "cascade" }),
+    // "courier_guy": shipments from before Pudo was the only courier.
     provider: text("provider", { enum: ["courier_guy", "pudo", "manual"] }).notNull(),
     serviceCode: text("service_code").notNull().default(""),
     serviceName: text("service_name").notNull().default(""),
@@ -103,7 +104,7 @@ export const checkoutQuotes = pgTable(
   {
     id: id(),
     cartId: uuid("cart_id").notNull(),
-    method: text("method", { enum: ["courier_guy", "pudo", "pickup"] }).notNull(),
+    method: text("method", { enum: ["pudo", "pudo_door", "pickup"] }).notNull(),
     serviceCode: text("service_code").notNull(),
     serviceName: text("service_name").notNull(),
     amountCents: integer("amount_cents").notNull(),

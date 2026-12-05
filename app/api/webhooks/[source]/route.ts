@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/db/client";
 import "@/server/payments/register";
-import "@/server/shipping/register";
 import { verifySubscription } from "@/server/messaging/whatsapp";
 import { hasWebhookSource, headersForInbox, receiveWebhook } from "@/server/payments/webhooks";
 import { clientIp } from "@/server/request-ip";
@@ -20,7 +19,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ source: string 
 }
 
 /**
- * Payment, courier and WhatsApp notifications. The raw body is stored before anything else happens, then
+ * Payment and WhatsApp notifications. The raw body is stored before anything else happens, then
  * verified and applied (src/server/payments/webhooks.ts). The status code tells the provider
  * whether to deliver again: 2xx done, 401 never, 5xx retry.
  */

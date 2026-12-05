@@ -51,7 +51,7 @@ export function QuoteBuilder({
     })),
   );
   const [nextKey, setNextKey] = useState(requested.length);
-  const [delivery, setDelivery] = useState<"courier_guy" | "pickup">("courier_guy");
+  const [delivery, setDelivery] = useState<"pudo_door" | "pickup">("pudo_door");
   const [shipping, setShipping] = useState((defaultShippingCents / 100).toFixed(2));
   const [addr, setAddr] = useState({
     ...contact,
@@ -197,9 +197,9 @@ export function QuoteBuilder({
           <Select
             id="delivery"
             value={delivery}
-            onChange={(e) => setDelivery(e.target.value as "courier_guy" | "pickup")}
+            onChange={(e) => setDelivery(e.target.value as "pudo_door" | "pickup")}
           >
-            <option value="courier_guy">Courier to their door</option>
+            <option value="pudo_door">Pudo to their door</option>
             <option value="pickup">Studio collection</option>
           </Select>
         </Field>
@@ -212,7 +212,7 @@ export function QuoteBuilder({
           />
         </Field>
       </div>
-      {delivery === "courier_guy" ? (
+      {delivery === "pudo_door" ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {(
             [

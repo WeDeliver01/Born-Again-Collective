@@ -80,7 +80,7 @@ async function placeOrder(
   const cartId = await ensureCart(db, null);
   await addToCart(db, cartId, { variantId: v.id, quantity: qty });
   const cart = await loadCart(db, cartId);
-  const option = (await getDeliveryOptions(db, cart!, address)).find((o) => o.method === "courier_guy")!;
+  const option = (await getDeliveryOptions(db, cart!, address)).find((o) => o.method === "pudo_door")!;
   const order = await db.transaction((tx) =>
     createOrderFromCart(tx, cartId, {
       email: "sipho@example.com",

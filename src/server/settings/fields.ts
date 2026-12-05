@@ -87,21 +87,21 @@ export const settingFields: Record<SettingKey, SettingField[]> = {
       label: "Applies to",
       type: "multiselect",
       options: [
-        { value: "courier_guy", label: "The Courier Guy" },
         { value: "pudo", label: "Pudo lockers" },
+        { value: "pudo_door", label: "Pudo to the door" },
       ],
     },
   ],
   "shipping.fallback_rates": [
-    { path: "courierGuyDefaultCents", label: "The Courier Guy (default)", type: "money" },
+    { path: "pudoCents", label: "Pudo locker", type: "money" },
+    { path: "doorDefaultCents", label: "Pudo to the door (default)", type: "money" },
     ...PROVINCES.map((p) => ({
-      path: `courierGuyByProvince.${p}`,
-      label: `The Courier Guy to ${p}`,
+      path: `doorByProvince.${p}`,
+      label: `Pudo to the door in ${p}`,
       type: "money" as const,
       optional: true,
       help: "Leave blank to use the default.",
     })),
-    { path: "pudoCents", label: "Pudo locker", type: "money" },
   ],
   "shipping.pickup": [
     { path: "enabled", label: "Offer studio pickup", type: "boolean" },
@@ -109,7 +109,7 @@ export const settingFields: Record<SettingKey, SettingField[]> = {
     { path: "hours", label: "Collection hours", type: "textarea" },
   ],
   "shipping.pudo": [
-    { path: "enabled", label: "Offer Pudo lockers", type: "boolean" },
+    { path: "enabled", label: "Offer Pudo delivery", type: "boolean" },
     {
       path: "finderUrl",
       label: "Locker finder link",
@@ -122,8 +122,8 @@ export const settingFields: Record<SettingKey, SettingField[]> = {
       type: "select",
       options: ["collect", "dropoff"],
       optionLabels: {
-        collect: "A courier collects from the store address (door to locker)",
-        dropoff: "I drop parcels at a locker (locker to locker, usually cheaper)",
+        collect: "A courier collects from the store address",
+        dropoff: "I drop parcels at a locker (usually cheaper)",
       },
     },
     {
@@ -176,15 +176,8 @@ export const settingFields: Record<SettingKey, SettingField[]> = {
   "accounts.signin": [{ path: "googleEnabled", label: "Show Sign in with Google", type: "boolean" }],
   "shipping.booking": [
     {
-      path: "defaultServiceCode",
-      label: "Default service level",
-      type: "text",
-      maxLength: 20,
-      help: "ShipLogic service level code used when the checkout price was a flat rate, for example ECO or ONX.",
-    },
-    {
       path: "collectionInstructions",
-      label: "Collection instructions for the driver",
+      label: "Collection instructions for the Pudo driver",
       type: "textarea",
       maxLength: 240,
     },

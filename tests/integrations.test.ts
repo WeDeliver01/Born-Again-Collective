@@ -94,25 +94,25 @@ describe("integration credentials", () => {
     await saveIntegration(
       db,
       actor,
-      "courier_guy",
+      "pudo",
       { enabled: false, publicConfig: {}, secrets: { apiKey: "k_123456" } },
       keyring,
     );
-    expect(await getIntegrationCredentials(db, "courier_guy", keyring)).toBeNull();
+    expect(await getIntegrationCredentials(db, "pudo", keyring)).toBeNull();
   });
 
   it("clears a secret on request", async () => {
     await saveIntegration(
       db,
       actor,
-      "courier_guy",
+      "pudo",
       { enabled: true, publicConfig: {}, secrets: { apiKey: "k_123456" } },
       keyring,
     );
     const view = await saveIntegration(
       db,
       actor,
-      "courier_guy",
+      "pudo",
       { enabled: false, publicConfig: {}, secrets: {}, clearSecrets: ["apiKey"] },
       keyring,
     );

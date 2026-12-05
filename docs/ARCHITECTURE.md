@@ -35,7 +35,7 @@ codebase, not copied as-is, and each one gets its own tests here.
 | Promotions      | **Coupon codes** and a **free-shipping threshold**.                                                                                                                                                                                  |
 | Unpaid orders   | Card orders cancel and release stock after **30 minutes** (business rule). EFT has its own longer window.                                                                                                                            |
 | Abandoned carts | **Email and WhatsApp** reminders, with opt-in recorded.                                                                                                                                                                              |
-| Delivery        | **The Courier Guy** (live rates via ShipLogic), **Pudo** lockers, **studio pickup**. Admin flat rates if the courier API is down. Waybill booked when the admin clicks **Fulfil**.                                                   |
+| Delivery        | **Pudo** only: to the customer's door or a Pudo locker, and **studio pickup**. Admin flat rates if Pudo's API is down. Waybill booked when the admin clicks **Book Pudo**.                                                           |
 | Admin users     | **Super Admin only** at launch. Permissions are still checked per action so roles can be added later without a rewrite.                                                                                                              |
 | Admin security  | **2FA optional** (Supabase TOTP). Changing payment or courier credentials always requires re-authentication.                                                                                                                         |
 | Design control  | **Section builder**: brand tokens plus pages built from designed sections, with draft, preview, publish and version history.                                                                                                         |
@@ -79,7 +79,7 @@ app/
   auth/callback       sign-in links and Google return here; links the customer, merges the bag
   admin/              super admin (see section 6)
   api/
-    webhooks/[source] yoco, bobpay, shiplogic, whatsapp: stored first, verified, applied once
+    webhooks/[source] yoco, bobpay, whatsapp: stored first, verified, applied once
     events            page view beacon (rate limited)
     health
 src/
@@ -193,7 +193,7 @@ source, for POPIA).
 | `payments`        | One row per attempt: provider, provider reference, amount, status, raw payload pointer                                                                                                                 |
 | `refunds`         | Amount, reason, lines, provider reference or manual reference, who issued it                                                                                                                           |
 | `fulfilments`     | Lines packed, packaging used, shipment link                                                                                                                                                            |
-| `shipments`       | Provider (Courier Guy, Pudo, pickup), service level, waybill, label file, tracking number, status, cost charged versus cost quoted                                                                     |
+| `shipments`       | Provider (Pudo, manual; Courier Guy on old orders), service level, waybill, label file, tracking number, status, cost charged versus cost quoted                                                       |
 | `shipment_events` | Tracking history from webhooks or polling                                                                                                                                                              |
 
 **Order status machine**
@@ -266,7 +266,7 @@ Initial rules:
 | VAT                            | Off (15% when switched on, prices inclusive)         |
 | Returns window                 | 30 days, standard products only                      |
 | Store pickup address and hours | Set in admin                                         |
-| Courier fallback flat rates    | Per province                                         |
+| Pudo flat rates                | Locker, and door per province                        |
 | Default parcel packaging       | Set in the packaging table                           |
 
 ### 4.10 Platform tables
@@ -315,15 +315,14 @@ was asked, with these safeguards:
 - The integrations page shows for each provider: configured or not, on or off, last successful
   call, last error.
 
-| Integration                 | Credentials entered in the admin                                                                                   |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Yoco                        | Secret key, webhook signing secret (registered automatically from the admin)                                       |
-| BobPay                      | API token, account code, passphrase                                                                                |
-| The Courier Guy (ShipLogic) | API key, optional tracking webhook key, account reference. The collection address is the store address in Settings |
-| Pudo                        | API key (live or sandbox). Without it, locker parcels are booked by hand in Pudo's app and the tracking recorded   |
-| Resend                      | API key, from address                                                                                              |
-| SMTP                        | Host, port, username, password, from address                                                                       |
-| WhatsApp                    | Access token, phone number ID, approved template names and language, app secret and verify token for replies       |
+| Integration | Credentials entered in the admin                                                                                 |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- |
+| Yoco        | Secret key, webhook signing secret (registered automatically from the admin)                                     |
+| BobPay      | API token, account code, passphrase                                                                              |
+| Pudo        | API key (live or sandbox). Without it, locker parcels are booked by hand in Pudo's app and the tracking recorded |
+| Resend      | API key, from address                                                                                            |
+| SMTP        | Host, port, username, password, from address                                                                     |
+| WhatsApp    | Access token, phone number ID, approved template names and language, app secret and verify token for replies     |
 
 **Payment providers** follow the `Delicate-Engine` interface: `isEnabled`, `initiate` (create the
 hosted checkout with our order id as the idempotency key), `verifyNotification` (raw body,
@@ -358,6 +357,20 @@ per parcel shown on the order). If Pudo does not answer in time, the admin's fla
 charged and marked as a fallback. Without a Pudo API key the old flow stays: the customer types
 the locker name and the admin books in the Pudo app.
 
+**Pudo to the door** (`pudo_door`). Pudo is the store's only courier; The Courier Guy (ShipLogic)
+was removed. The "To my door" tab at checkout shows Pudo priced live to the address the customer
+typed (Pudo prices a door by service level, so up to three levels are offered, cheapest first; from
+a drop-off locker it prices by box, as for a locker). The same markup applies. A locker price is
+keyed to the locker and a door price to the address, so a quote is never claimed for the other.
+Door prices are only asked for when no locker is chosen. If Pudo does not answer, the admin's flat
+door rate for the province is charged and marked as a fallback; without a Pudo API key that flat
+rate is the price. The checkout shows where each price is for ("Collect from Engen Hatfield", "To 8
+Hope Road, Hatfield"). The free delivery rule lists lockers and the door separately. Booking sends
+the customer's address as the delivery address and uses the service the customer chose, or the
+cheapest if Pudo no longer offers it (always the cheapest for an order priced at the flat rate).
+Orders and shipments made with The Courier Guy before it was removed still show, with their
+tracking number; they are no longer tracked or cancelled with ShipLogic from here.
+
 ---
 
 ## 6. Super admin
@@ -365,7 +378,7 @@ the locker name and the admin books in the Pudo app.
 | Area               | What it does                                                                                                                                                                                                    |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Dashboard**      | Revenue (today, 7 d, 30 d, custom), orders, AOV, conversion rate, returning customers, top products, abandoned carts and recovery rate, payment success rate per gateway, low stock, orders awaiting fulfilment |
-| **Orders**         | List with filters and search; order detail with timeline, payments, refunds, notes; fulfil (book courier, print label and packing slip); mark EFT paid; cancel; resend emails; export CSV                       |
+| **Orders**         | List with filters and search; order detail with timeline, payments, refunds, notes; fulfil (book Pudo, print label and packing slip); mark EFT paid; cancel; resend emails; export CSV                          |
 | **Quotes**         | Bulk quote requests, convert to draft order, send payment link                                                                                                                                                  |
 | **Transactions**   | Every payment attempt and refund across gateways, with reconciliation status                                                                                                                                    |
 | **Customers**      | Profiles, order history, lifetime value, addresses, consents; POPIA export and delete                                                                                                                           |
@@ -487,25 +500,25 @@ about 170 ms. The design keeps those trips off the shopper's path.
   pages are reused for 30 seconds; shop, search and admin show a skeleton straight away. Pages that
   can be "not found" have no skeleton so they still answer with a real 404.
 - **Background work.** Emails, WhatsApp, label fetching and tracking run on the job worker.
-  Live courier prices are reused for ten minutes for the same parcels and address.
+  Live Pudo prices are reused for ten minutes for the same parcels and destination.
 
 ## 10. Build phases
 
 Full scope was the target. Each phase ended with lint, typecheck, the full test suite against
 Postgres and a production build passing, and a browser check of the new screens.
 
-| Phase                         | Delivered                                                                                                                                                                                                                                                         | Status |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| **0. Foundation**             | Repo, CI, Docker, schema and migrations, auth (customer and admin), design system and brand tokens, admin shell, audit log, settings and encrypted credentials, job worker                                                                                        | Done   |
-| **1. Catalogue**              | Products (all three kinds), variants, inventory ledger, collections, images, price breaks, baptism quotes, gift box contents and add-ons, CSV import and export; storefront catalogue pages                                                                       | Done   |
-| **2. Cart and checkout**      | Cart, checkout, order creation with stock reservation, coupons, free-shipping threshold, manual EFT, order emails, unpaid-order expiry                                                                                                                            | Done   |
-| **3. Payments**               | Yoco and BobPay providers, webhooks with replay, refunds, transactions page                                                                                                                                                                                       | Done   |
-| **4. Delivery**               | Courier Guy (ShipLogic) quotes, booking, labels, tracking webhook and polling; Pudo lockers (API: locker search, live prices with markup, booking, labels, tracking; manual booking without a key); studio pickup; flat-rate fallback; fulfil flow; packing slips | Done   |
-| **5. Customers**              | Accounts, magic link and code, Google, order history and tracking, addresses, wishlist, reorder; POPIA export and erasure                                                                                                                                         | Done   |
-| **6. Admin depth**            | Dashboard analytics, quotes workflow, reviews moderation, logs, notification templates with preview and test send, business rules UI                                                                                                                              | Done   |
-| **7. Design system in admin** | Page builder with draft, preview, publish and versions; theme and brand; menus; announcement bar; FAQs; policy pages                                                                                                                                              | Done   |
-| **8. Recovery and messaging** | Abandoned bag email and WhatsApp with signed links and opt-out, bags reopened after expired card checkouts, WhatsApp shipping updates and STOP handling, review request emails, abandoned bags page                                                               | Done   |
-| **9. Hardening and launch**   | Rate limits, CSP, security review, accessibility audit and fixes, Playwright smoke suite, load test, backup script with a rehearsed restore, go-live checklist                                                                                                    | Done   |
+| Phase                         | Delivered                                                                                                                                                                                                                 | Status |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| **0. Foundation**             | Repo, CI, Docker, schema and migrations, auth (customer and admin), design system and brand tokens, admin shell, audit log, settings and encrypted credentials, job worker                                                | Done   |
+| **1. Catalogue**              | Products (all three kinds), variants, inventory ledger, collections, images, price breaks, baptism quotes, gift box contents and add-ons, CSV import and export; storefront catalogue pages                               | Done   |
+| **2. Cart and checkout**      | Cart, checkout, order creation with stock reservation, coupons, free-shipping threshold, manual EFT, order emails, unpaid-order expiry                                                                                    | Done   |
+| **3. Payments**               | Yoco and BobPay providers, webhooks with replay, refunds, transactions page                                                                                                                                               | Done   |
+| **4. Delivery**               | Pudo lockers and Pudo to the door, the only courier (API: locker search, live prices with markup, booking, labels, tracking; manual booking without a key); studio pickup; flat-rate fallback; fulfil flow; packing slips | Done   |
+| **5. Customers**              | Accounts, magic link and code, Google, order history and tracking, addresses, wishlist, reorder; POPIA export and erasure                                                                                                 | Done   |
+| **6. Admin depth**            | Dashboard analytics, quotes workflow, reviews moderation, logs, notification templates with preview and test send, business rules UI                                                                                      | Done   |
+| **7. Design system in admin** | Page builder with draft, preview, publish and versions; theme and brand; menus; announcement bar; FAQs; policy pages                                                                                                      | Done   |
+| **8. Recovery and messaging** | Abandoned bag email and WhatsApp with signed links and opt-out, bags reopened after expired card checkouts, WhatsApp shipping updates and STOP handling, review request emails, abandoned bags page                       | Done   |
+| **9. Hardening and launch**   | Rate limits, CSP, security review, accessibility audit and fixes, Playwright smoke suite, load test, backup script with a rehearsed restore, go-live checklist                                                            | Done   |
 
 ---
 
@@ -516,7 +529,7 @@ Everything is in `docs/GO-LIVE.md`, in order. In short:
 1. On the VPS: the `.env` values in `docs/RUNBOOK.md`, including the Supabase database password
    (Supabase > Connect > Session pooler) and a newly generated `APP_ENCRYPTION_KEY`, kept offline.
 2. The admin user created in Supabase Auth, then `grant-admin` run once (runbook).
-3. Live keys entered in Admin > Integrations: Yoco, BobPay, The Courier Guy (ShipLogic), Pudo, Resend
+3. Live keys entered in Admin > Integrations: Yoco, BobPay, Pudo, Resend
    or SMTP, and WhatsApp with its approved templates.
 4. The nightly backup in cron, copied off the server.
 5. Domain, logo and photos when ready; the policy pages read and republished.

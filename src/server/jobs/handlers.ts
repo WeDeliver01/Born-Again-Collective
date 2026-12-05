@@ -8,7 +8,6 @@ import { sendEmailJob } from "@/server/notifications/handler";
 import { expireOrder } from "@/server/orders/lifecycle";
 import { recoverySweep } from "@/server/recovery/service";
 import { getSetting } from "@/server/settings/service";
-import { trackOpenShipments } from "@/server/shipping/courier-guy";
 import { trackOpenPudoShipments } from "@/server/shipping/pudo";
 import { enqueue } from "./queue";
 import type { JobHandler, Schedule } from "./runner";
@@ -88,9 +87,8 @@ export const reviewRequestJob: JobHandler = async (payload, { db }) => {
   });
 };
 
-/** Check open Courier Guy and Pudo shipments that are due a tracking update. */
+/** Check open Pudo shipments that are due a tracking update. */
 export const trackSweep: JobHandler = async (_payload, { db }) => {
-  await trackOpenShipments(db);
   await trackOpenPudoShipments(db);
 };
 

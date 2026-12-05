@@ -46,7 +46,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
         available: Number.isFinite(a) ? a : null,
       };
     });
-    shippingDefault = (await getSetting(db, "shipping.fallback_rates")).courierGuyDefaultCents;
+    shippingDefault = (await getSetting(db, "shipping.fallback_rates")).doorDefaultCents;
   }
   const [first, ...rest] = q.name.split(/\s+/);
   const statusButtons = (["declined", "closed", "new"] as const).filter(

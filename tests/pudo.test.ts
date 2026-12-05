@@ -14,11 +14,13 @@ import {
   bookPudo,
   cancelPudo,
   choosePudoRate,
+  doorPrices,
   pudoEstimate,
   pudoLabelUrl,
   pudoMobile,
   rankLockers,
   summariseHours,
+  tidyAddress,
   toLocker,
   trackOpenPudoShipments,
 } from "@/server/shipping/pudo";
@@ -141,6 +143,19 @@ const rates = {
   service_days: { collection_service_days: [], delivery_service_days: [] },
 };
 
+/** To a door from the store address, Pudo prices by service level, with no box. */
+const doorRate = (code: string, name: string, rand: string, by: string) => ({
+  rate: rand,
+  rate_excluding_vat: Number(rand) / 1.15,
+  service_level: { code, name, delivery_date_from: by, delivery_date_to: by },
+});
+const doorRates = {
+  rates: [
+    doorRate("OVN", "Overnight", "120.00", "09 Dec, 2026 05:00 PM"),
+    doorRate("ECO", "Economy", "95.00", "11 Dec, 2026 05:00 PM"),
+  ],
+};
+
 interface Call {
   url: string;
   method: string;
@@ -164,7 +179,10 @@ function pudoApi(fetchMock: ReturnType<typeof vi.spyOn>, routes: Record<string, 
     const route = `${method} ${path}`;
     for (const [k, fn] of Object.entries(routes)) if (route.startsWith(k)) return fn();
     if (route === "GET /api/v1/lockers-data") return json(lockers);
-    if (route === "POST /api/v1/rates") return json(rates);
+    if (route === "POST /api/v1/rates") {
+      const to = calls.at(-1)!.body?.delivery_address as { terminal_id?: string } | undefined;
+      return json(to?.terminal_id ? rates : doorRates);
+    }
     if (route === "GET /api/v1/shipments") return json([]);
     if (route === "POST /api/v1/shipments")
       return json({
@@ -281,6 +299,35 @@ describe("pudo pricing rules", () => {
     expect(choosePudoRate(rates.rates, tee, ["V4-XS"])).toBeNull();
   });
 
+  it("offers each door service level once, cheapest first", () => {
+    const tee = { lengthMm: 300, widthMm: 250, heightMm: 30, weightGrams: 300 };
+    const prices = doorPrices(
+      [...doorRates.rates, doorRate("ECO", "Economy", "99.00", "11 Dec, 2026 05:00 PM")],
+      [tee, tee],
+    );
+    expect(prices).toEqual([
+      expect.objectContaining({
+        serviceCode: "ECO",
+        serviceName: "Economy",
+        costCents: 9_500,
+        boxName: null,
+      }),
+      expect.objectContaining({ serviceCode: "OVN", costCents: 12_000, estimate: "Arrives by Wed, 09 Dec" }),
+    ]);
+    // From a locker Pudo prices by box: one box, and only for a single parcel.
+    expect(doorPrices(rates.rates, [tee])).toEqual([expect.objectContaining({ boxName: "V4-S" })]);
+    expect(doorPrices(rates.rates, [tee, tee])).toEqual([]);
+  });
+
+  it("drops the parts Pudo repeats in a locker address", () => {
+    expect(tidyAddress("1 Burnett St, Hatfield, Pretoria, Hatfield, Pretoria,  0083")).toBe(
+      "1 Burnett St, Hatfield, Pretoria, 0083",
+    );
+    expect(toLocker({ ...lockers[1]!, address: "1 Burnett St, Hatfield, hatfield, 0083" })!.address).toBe(
+      "1 Burnett St, Hatfield, 0083",
+    );
+  });
+
   it("reads Pudo's lockers, hours and phone numbers", () => {
     const l = toLocker(lockers[0]!)!;
     expect(l).toMatchObject({ code: "CG54", town: "Sandton", postalCode: "2191", lat: -26.049703 });
@@ -389,7 +436,6 @@ describe("pudo at checkout", () => {
     const heavy = await cartWith(1, { weightGrams: 25_000, title: "Heavy Tee" });
     const options = await getDeliveryOptions(db, heavy.cart, address, { lockerId: "CG54" });
     expect(options.some((o) => o.method === "pudo")).toBe(false);
-    expect(options.some((o) => o.method === "courier_guy")).toBe(true);
   });
 
   it("does not quote a locker that is not on Pudo's list", async () => {
@@ -409,6 +455,91 @@ describe("pudo at checkout", () => {
     )!;
     expect(pudo).toMatchObject({ amountCents: 6_500, fallback: false });
     expect(fetchMock.mock.calls.some((c: unknown[]) => String(c[0]).includes("pudo"))).toBe(false);
+  });
+
+  it("prices Pudo to the door live to the typed address", async () => {
+    const calls = pudoApi(fetchMock);
+    const { cart } = await cartWith(1);
+    const options = await getDeliveryOptions(db, cart, address);
+    const door = options.filter((o) => o.method === "pudo_door");
+    // R95 + 20% = R114, + R10 = R124, up to R125. R120 becomes R155.
+    expect(door).toEqual([
+      expect.objectContaining({
+        serviceCode: "ECO",
+        serviceName: "Pudo to your door, Economy",
+        amountCents: 12_500,
+        fallback: false,
+        estimate: "Arrives by Fri, 11 Dec",
+      }),
+      expect.objectContaining({
+        serviceCode: "OVN",
+        serviceName: "Pudo to your door, Overnight",
+        amountCents: 15_500,
+      }),
+    ]);
+    // Pudo is the only courier: nothing else is offered to the door.
+    expect(options.map((o) => o.method)).toEqual(["pudo_door", "pudo_door"]);
+    const [q] = await db.select().from(T.checkoutQuotes).where(eq(T.checkoutQuotes.id, door[0]!.quoteId));
+    expect(q).toMatchObject({ method: "pudo_door", amountCents: 12_500, costCents: 9_500 });
+    expect(calls.find((c) => c.url.endsWith("/rates"))!.body).toMatchObject({
+      collection_address: { street_address: "1 Studio Lane", zone: "GP" },
+      delivery_address: {
+        street_address: "8 Hope Road",
+        local_area: "Hatfield",
+        city: "Pretoria",
+        code: "0083",
+        zone: "GP",
+      },
+    });
+
+    // A different address is a different price: asked again, not taken from the cache.
+    const before = calls.filter((c) => c.url.endsWith("/rates")).length;
+    await getDeliveryOptions(db, cart, {
+      ...address,
+      line1: "20 Long St",
+      city: "Cape Town",
+      province: "Western Cape",
+      postalCode: "8001",
+    });
+    const after = calls.filter((c) => c.url.endsWith("/rates"));
+    expect(after).toHaveLength(before + 1);
+    expect(after.at(-1)!.body).toMatchObject({ delivery_address: { code: "8001", zone: "WC" } });
+  });
+
+  it("does not ask for door prices while the customer is choosing a locker", async () => {
+    const calls = pudoApi(fetchMock);
+    const { cart } = await cartWith(1);
+    const options = await getDeliveryOptions(db, cart, address, { lockerId: "CG54" });
+    expect(options.some((o) => o.method === "pudo_door")).toBe(false);
+    const rateCalls = calls.filter((c) => c.url.endsWith("/rates"));
+    expect(rateCalls).toHaveLength(1);
+    expect(rateCalls[0]!.body).toMatchObject({ delivery_address: { terminal_id: "CG54" } });
+  });
+
+  it("falls back to the flat door price when Pudo does not answer", async () => {
+    pudoApi(fetchMock, { "POST /api/v1/rates": () => json({ message: "Server Error" }, 500) });
+    const { cart } = await cartWith(1);
+    const options = await getDeliveryOptions(db, cart, address);
+    expect(options).toEqual([
+      expect.objectContaining({
+        method: "pudo_door",
+        serviceCode: "pudo-door-flat",
+        amountCents: 12_000,
+        fallback: true,
+      }),
+    ]);
+  });
+
+  it("gives free delivery to the door when the rule includes it", async () => {
+    await updateSetting(db, actor, "shipping.free_threshold", {
+      enabled: true,
+      thresholdCents: 100,
+      methods: ["pudo_door"],
+    });
+    pudoApi(fetchMock);
+    const { cart } = await cartWith(1);
+    const door = (await getDeliveryOptions(db, cart, address)).find((o) => o.method === "pudo_door")!;
+    expect(door).toMatchObject({ amountCents: 0, listAmountCents: 12_500 });
   });
 
   it("puts the Pudo price and cost on the order", async () => {
@@ -460,6 +591,57 @@ describe("pudo bookings", () => {
     expect(o!.status).toBe("shipped");
     const jobs = await db.select().from(T.jobs).where(eq(T.jobs.type, "notify.email"));
     expect(jobs.some((j) => (j.payload as { template?: string }).template === "order_shipped")).toBe(true);
+  });
+
+  it("books Pudo to the customer's door with the service they chose", async () => {
+    pudoApi(fetchMock);
+    const { cartId, cart } = await cartWith(1);
+    const overnight = (await getDeliveryOptions(db, cart, address)).find(
+      (o) => o.method === "pudo_door" && o.serviceCode === "OVN",
+    )!;
+    const order = await db.transaction((tx) =>
+      createOrderFromCart(tx, cartId, {
+        email: "lerato@example.com",
+        phone: "0831112222",
+        firstName: "Lerato",
+        lastName: "Nkosi",
+        address,
+        quoteId: overnight.quoteId,
+        paymentMethod: "eft",
+        acceptTerms: true,
+      }),
+    );
+    await db.transaction((tx) =>
+      markOrderPaid(tx, order.orderId, { method: "eft", amountCents: order.totalCents }),
+    );
+    const [placed] = await db.select().from(T.orders).where(eq(T.orders.id, order.orderId));
+    expect(placed!.delivery).toMatchObject({ method: "pudo_door", serviceCode: "OVN", costCents: 12_000 });
+    expect(placed!.delivery?.locker).toBeUndefined();
+
+    const calls = pudoApi(fetchMock, {
+      "POST /api/v1/shipments": () =>
+        json({
+          id: 6870700,
+          status: "submitted",
+          rate: "120.00",
+          service_level_code: "OVN",
+          custom_tracking_reference: "TCGD000700",
+        }),
+    });
+    const s = await bookPudo(db, actor, order.orderId);
+    expect(s).toMatchObject({
+      provider: "pudo",
+      serviceCode: "OVN",
+      serviceName: "Pudo to your door",
+      quotedCents: 15_500,
+      chargedCents: 12_000,
+    });
+    const create = calls.find((c) => c.method === "POST" && c.url.endsWith("/api/v1/shipments"))!;
+    expect(create.body).toMatchObject({
+      delivery_address: { street_address: "8 Hope Road", city: "Pretoria", code: "0083", zone: "GP" },
+      delivery_contact: { name: "Lerato Nkosi", mobile_number: "+27831112222" },
+      service_level_code: "OVN",
+    });
   });
 
   it("gives the drop-off PIN for parcels the store takes to a locker", async () => {

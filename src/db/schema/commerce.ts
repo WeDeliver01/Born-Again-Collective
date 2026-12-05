@@ -220,7 +220,8 @@ export const ORDER_STATUSES = [
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const PAYMENT_METHODS = ["yoco", "bobpay", "eft"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
-export const DELIVERY_METHODS = ["courier_guy", "pudo", "pickup"] as const;
+/** Orders placed before Pudo was the only courier may still say "courier_guy"; it is only shown. */
+export const DELIVERY_METHODS = ["pudo", "pudo_door", "pickup"] as const;
 export type DeliveryMethod = (typeof DELIVERY_METHODS)[number];
 
 export interface DeliverySelection {

@@ -3,22 +3,18 @@ import { createHash } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { type DbOrTx, schema } from "@/db/client";
 import type { Address, DeliveryMethod, DeliverySelection } from "@/db/schema/commerce";
-import { viaCache } from "@/server/cache";
 import { freeShipping } from "@/server/cart/pricing";
 import type { CartView } from "@/server/cart/service";
 import { UserError } from "@/server/errors";
 import { logger } from "@/server/logger";
+import type { SettingValue } from "@/server/settings/registry";
 import { getSetting } from "@/server/settings/service";
 import { parcelsFor } from "./packing";
-import "./register";
-import { rateProviders } from "./providers";
-import { pudoCheckoutRate } from "./pudo";
+import { DOOR_NAME, pudoCheckoutRate, pudoDoorCheckoutRates } from "./pudo";
 import type { Rate } from "./types";
 
 const QUOTE_MINUTES = 30;
 const LIVE_TIMEOUT_MS = 8_000;
-/** How long a live courier price is reused for the same parcels and address. */
-const RATE_CACHE_MS = 10 * 60_000;
 
 export interface DeliveryOption {
   quoteId: string;
@@ -61,7 +57,7 @@ export async function getDeliveryOptions(
 }
 
 /**
- * Delivery choices for a cart and address. Live courier prices when the courier answers in time,
+ * Delivery choices for a cart and address. Live Pudo prices when Pudo answers in time,
  * the admin's flat rates when it does not, so checkout never stalls. Each option is stored as a
  * quote the order must reference, so the price charged is the price shown.
  */
@@ -89,7 +85,7 @@ export async function getDeliveryChoices(
       detail: pickup.address,
     });
   }
-  if (address) {
+  if (address && pudo.enabled) {
     const parcels = await parcelsFor(
       db,
       cart.lines.map((l) => ({
@@ -98,34 +94,7 @@ export async function getDeliveryChoices(
         weightGrams: l.weightGrams,
       })),
     );
-    const declared = cart.totals.subtotalCents - cart.totals.discountCents;
-    for (const provider of rateProviders()) {
-      if (provider.method === "pudo") continue;
-      let live: Rate[] | null = null;
-      try {
-        const request = { address, lockerId: opts.lockerId, parcels, declaredValueCents: declared };
-        // The same parcels to the same address cost the same for a while, so a customer who goes
-        // back and forth at checkout (or the next customer in that suburb with the same box) does
-        // not wait on the courier again. Only real answers are kept; a failure is asked again.
-        const fingerprint = createHash("sha256").update(JSON.stringify(request)).digest("base64url");
-        live = await withTimeout(
-          viaCache(db, `rates:${provider.method}:${fingerprint}`, [], RATE_CACHE_MS, async () => {
-            const r = await provider.rates(db, { ...request, correlationId: cart.id });
-            if (!r?.length) throw new Error("No live rates");
-            return r;
-          }),
-          LIVE_TIMEOUT_MS,
-        );
-      } catch (err) {
-        logger.warn({ err, method: provider.method }, "live delivery rate failed, using fallback");
-      }
-      if (live?.length) rates.push(...live.map((r) => ({ ...r, fallback: false })));
-      else rates.push(fallbackRate(provider.method, address, fallbackRates, opts.lockerName));
-    }
-    // A courier not set up at all still gets the admin's flat rate.
-    if (!rates.some((r) => r.method === "courier_guy"))
-      rates.push(fallbackRate("courier_guy", address, fallbackRates));
-    if (pudo.enabled && opts.lockerId) {
+    if (opts.lockerId) {
       // With Pudo set up in Integrations: Pudo's live price for the box this order fits, plus the
       // store's markup. Without it, the admin's Pudo price, which is the price and not a fallback.
       let live: Awaited<ReturnType<typeof pudoCheckoutRate>> = null;
@@ -142,11 +111,34 @@ export async function getDeliveryChoices(
       if (live?.kind === "rate") rates.push({ ...live.rate, fallback: false, detail: opts.lockerName });
       else if (live?.kind === "unavailable") pudoUnavailable = live.reason;
       else rates.push({ ...fallbackRate("pudo", address, fallbackRates, opts.lockerName), fallback: failed });
+    } else {
+      // Pudo to the door, priced live to the address the customer typed. Without Pudo in
+      // Integrations the admin's door price is the price; when Pudo does not answer (or has no
+      // price for the address) it is a fallback, so checkout never stalls.
+      let live: Rate[] | null = null;
+      let failed = false;
+      try {
+        live = await withTimeout(
+          pudoDoorCheckoutRates(db, { address, parcels, correlationId: cart.id }),
+          LIVE_TIMEOUT_MS,
+        );
+      } catch (err) {
+        failed = true;
+        logger.warn({ err, method: "pudo_door" }, "live delivery rate failed, using fallback");
+      }
+      if (live?.length) rates.push(...live.map((r) => ({ ...r, fallback: false })));
+      else
+        rates.push({
+          ...fallbackRate("pudo_door", address, fallbackRates),
+          fallback: failed || live !== null,
+        });
     }
   }
   const after = cart.totals.subtotalCents - cart.totals.discountCents;
   const couponFree = Boolean(cart.coupon?.ok && cart.coupon.freeShipping);
-  const key = addressKey(address, opts.lockerId);
+  // A locker price is for that locker; every other price is for the address.
+  const keyFor = (method: DeliveryMethod) =>
+    addressKey(address, method === "pudo" ? opts.lockerId : undefined);
   const expiresAt = new Date(Date.now() + QUOTE_MINUTES * 60_000);
   const priced = rates.map((r) => {
     const free = r.method !== "pickup" && (couponFree || freeShipping(freeRule, after, r.method).qualifies);
@@ -166,7 +158,7 @@ export async function getDeliveryChoices(
             costCents: r.costCents ?? null,
             fallback: r.fallback,
             estimate: r.estimate ?? null,
-            addressKey: key,
+            addressKey: keyFor(r.method),
             expiresAt,
           })),
         )
@@ -191,13 +183,9 @@ export async function getDeliveryChoices(
 }
 
 function fallbackRate(
-  method: "courier_guy" | "pudo",
+  method: "pudo" | "pudo_door",
   address: Address,
-  rates: {
-    courierGuyDefaultCents: number;
-    courierGuyByProvince: Partial<Record<string, number>>;
-    pudoCents: number;
-  },
+  rates: SettingValue<"shipping.fallback_rates">,
   lockerName?: string,
 ): Rate & { fallback: boolean; detail?: string } {
   if (method === "pudo") {
@@ -213,9 +201,10 @@ function fallbackRate(
   }
   return {
     method,
-    serviceCode: "tcg-flat",
-    serviceName: "The Courier Guy, door to door",
-    amountCents: rates.courierGuyByProvince[address.province] ?? rates.courierGuyDefaultCents,
+    serviceCode: "pudo-door-flat",
+    serviceName: DOOR_NAME,
+    amountCents:
+      rates.doorByProvince[address.province as keyof typeof rates.doorByProvince] ?? rates.doorDefaultCents,
     fallback: true,
     estimate: "2 to 4 working days",
   };

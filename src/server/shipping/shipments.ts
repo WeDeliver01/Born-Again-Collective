@@ -19,7 +19,7 @@ type ShipmentRow = typeof T.shipments.$inferSelect;
 type OrderRow = typeof T.orders.$inferSelect;
 
 export const CARRIER_NAMES: Record<string, string> = {
-  courier_guy: "The Courier Guy",
+  courier_guy: "The Courier Guy", // Shipments from before Pudo was the only courier.
   pudo: "Pudo",
 };
 
@@ -47,7 +47,7 @@ const RANK: Record<ShipmentStatus, number> = {
 };
 
 /**
- * ShipLogic sends free text ("collected", "in-transit", "out-for-delivery", "delivered",
+ * Couriers send free text ("collected", "in-transit", "out-for-delivery", "delivered",
  * "failed-delivery", "cancelled" and variants). Matched loosely, as in the route optimiser.
  */
 export function mapCourierStatus(raw: string | null | undefined): ShipmentStatus | null {
@@ -89,7 +89,7 @@ export async function trackingUrlFor(
   given?: string | null,
 ): Promise<string> {
   if (given) return given;
-  if (provider === "courier_guy" && reference) {
+  if (provider !== "manual" && reference) {
     const booking = await getSetting(db, "shipping.booking");
     if (booking.trackingUrlTemplate)
       return booking.trackingUrlTemplate.replace("{ref}", encodeURIComponent(reference));
@@ -98,7 +98,7 @@ export async function trackingUrlFor(
 }
 
 export interface NewShipment {
-  provider: "courier_guy" | "pudo" | "manual";
+  provider: "pudo" | "manual";
   serviceCode?: string;
   serviceName?: string;
   providerShipmentId?: string | null;
@@ -196,7 +196,7 @@ export async function recordShipment(
 }
 
 export const manualShipmentSchema = z.object({
-  carrier: z.enum(["pudo", "courier_guy", "other"]),
+  carrier: z.enum(["pudo", "other"]),
   carrierName: z.string().trim().max(80).default(""),
   trackingReference: z.string().trim().min(3, "Enter the tracking number").max(80),
   trackingUrl: z.union([z.url(), z.literal("")]).default(""),

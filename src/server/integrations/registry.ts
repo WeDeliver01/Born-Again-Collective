@@ -79,36 +79,11 @@ export const integrations = [
     ],
   },
   {
-    key: "courier_guy",
-    name: "The Courier Guy",
-    category: "shipping",
-    purpose: "Live delivery quotes, waybills, labels and tracking through ShipLogic.",
-    hasModes: false,
-    docsUrl: "https://www.shiplogic.com/api-docs",
-    fields: [
-      { name: "apiKey", label: "ShipLogic API key", secret: true, required: true },
-      {
-        name: "webhookSecret",
-        label: "Tracking webhook auth key",
-        secret: true,
-        required: false,
-        help: "Optional. Make up a long random value, enter it here and as the auth key on the ShipLogic tracking webhook. Without it, tracking is still checked on a schedule.",
-      },
-      {
-        name: "accountReference",
-        label: "Account reference",
-        secret: false,
-        required: false,
-        help: "Your Courier Guy account number, if your ShipLogic login has more than one.",
-      },
-    ],
-  },
-  {
     key: "pudo",
-    name: "Pudo lockers",
+    name: "Pudo",
     category: "shipping",
     purpose:
-      "Locker search and live locker prices at checkout (with your markup from Business rules), plus booking, waybills, labels and tracking from the order.",
+      "Locker search and live prices to a locker or the customer's door at checkout (with your markup from Business rules), plus booking, waybills, labels and tracking from the order.",
     hasModes: true,
     docsUrl: "https://api-pudo.co.za",
     fields: [
