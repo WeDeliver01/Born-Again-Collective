@@ -55,7 +55,7 @@ export default async function Dashboard() {
       label: "A card payment gateway (Yoco or BobPay)",
       href: "/admin/integrations",
     },
-    { done: on("courier_guy"), label: "The Courier Guy", href: "/admin/integrations" },
+    { done: on("pudo"), label: "Pudo", href: "/admin/integrations" },
     {
       done: on("resend") || on("smtp"),
       label: "Email sending (Resend or SMTP)",

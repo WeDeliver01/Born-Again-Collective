@@ -100,8 +100,8 @@ these steps apply to any temporary address used the same way. Nothing in the cod
 4. `./scripts/deploy.sh`.
 5. **Supabase > Authentication > URL Configuration**: Site URL is the temporary address; add
    `https://shop.operandis.co.za/**` to Redirect URLs.
-6. **Admin > Integrations**: press _Register with Yoco_; set The Courier Guy and WhatsApp
-   notification URLs from the cards (they show the temporary address).
+6. **Admin > Integrations**: press _Register with Yoco_; set the WhatsApp
+   notification URL from its card (they show the temporary address).
 
 The site is fully live on the temporary address: real payments, real emails. Links in emails sent
 from it point at the temporary address.
@@ -116,8 +116,7 @@ from it point at the temporary address.
    to Redirect URLs. Keep the temporary entry for a week, then remove it.
 5. **Admin > Integrations > Yoco**: press _Register with Yoco_ again. This registers the new
    address and removes the old registration.
-6. Update the notification URL in ShipLogic and in the Meta app (WhatsApp) to the one now shown
-   on each card.
+6. Update the notification URL in the Meta app (WhatsApp) to the one now shown on its card.
 7. Change the temporary site in the reverse proxy to send visitors to the real domain, so links in
    emails already sent keep working. In CloudPanel, replace its vhost `location /` with, or on plain
    nginx use:
@@ -150,25 +149,25 @@ cause is fixed.
 
 ### Delivery
 
-- **Settings > Store profile**: the store address and phone. The Courier Guy collects from this
-  address, so courier quotes and bookings need it.
-- **Admin > Integrations > The Courier Guy**: the ShipLogic API key. For instant tracking updates,
-  make up a long random auth key, save it here, and add the webhook URL shown in **Admin >
-  Shipping** in ShipLogic with that key. Without it, tracking is still checked on a schedule.
-- **Admin > Business rules > Shipping**: studio pickup address and hours, Pudo locker price and
-  fallback courier rates (used when ShipLogic or Pudo does not answer).
+Pudo is the only courier, to the customer's door or a Pudo locker. The Courier Guy was removed;
+its old orders still show, but are tracked on The Courier Guy's own site.
+
+- **Settings > Store profile**: the store address and phone. A Pudo courier collects from this
+  address (unless you drop parcels at a locker), so Pudo quotes and bookings need it.
+- **Admin > Business rules > Shipping**: studio pickup address and hours, and Pudo flat rates:
+  the locker price and the door price per province (used when Pudo does not answer, and as the
+  prices without a Pudo API key).
 - **Admin > Integrations > Pudo**: the Pudo API key. Sandbox mode uses Pudo's sandbox and
   needs a sandbox key. With it on, customers search Pudo's lockers at checkout and pay Pudo's live
   price plus your markup.
-- **Admin > Business rules > Shipping > Pudo**: switch Pudo on, choose whether Pudo also delivers
-  to the customer's door (priced live to their address, needs the API key), choose whether a courier
+- **Admin > Business rules > Shipping > Pudo**: switch Pudo delivery on, choose whether a courier
   collects from the store address or you drop parcels at a locker (enter its code), and set the
   markup: a percentage, a fixed amount per order, and the step to round up to. The markup applies
   to locker and door prices.
 - **Booking Pudo**: on a paid locker or Pudo door order, _Book Pudo_ shows Pudo's price now against what the
   customer paid, then books it. Print the waybill or sticker from the shipment. For drop-off, the
   PIN to open the locker door is shown on the shipment. Tracking is checked on the courier schedule.
-- **Without a Pudo API key**, book locker orders in the Pudo app, then use _Mark shipped_ on the
+- **Without a Pudo API key**, book orders in the Pudo app, then use _Mark shipped_ on the
   order with Pudo's tracking number. The customer is emailed.
 
 ### Email

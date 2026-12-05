@@ -28,16 +28,15 @@ the detail behind each one.
 
 - [ ] Admin user added in Supabase, `grant-admin` run, signed in at `/admin`.
 - [ ] Settings > Two-factor authentication: enrolled.
-- [ ] Settings > Store profile: name, support email, phone, WhatsApp number, **address** (The
-      Courier Guy collects from it).
+- [ ] Settings > Store profile: name, support email, phone, WhatsApp number, **address** (a Pudo
+      courier collects from it, unless you drop parcels at a locker).
 - [ ] Settings > EFT bank details.
 
 ## 4. Integrations (Admin > Integrations)
 
 - [ ] Yoco: secret key saved, _Register with Yoco_ pressed, switched to live and on.
 - [ ] BobPay: account code, API token, passphrase; live and on.
-- [ ] The Courier Guy: ShipLogic API key; tracking webhook added in ShipLogic (URL on Admin >
-      Shipping) with the auth key saved here.
+- [ ] Pudo: live API key saved, switched to live and on.
 - [ ] Resend or SMTP, then Admin > Notifications > any template > _Send a test_ arrives.
 - [ ] WhatsApp (optional): templates approved by Meta, details saved, webhook verified in the Meta
       app.
@@ -56,8 +55,8 @@ the detail behind each one.
 ## 6. Business rules (Admin > Business rules)
 
 - [ ] Orders: unpaid order windows for card and EFT, order limits.
-- [ ] Shipping: free-shipping threshold, studio pickup address and hours, Pudo fallback price,
-      Pudo markup and how parcels reach Pudo, fallback courier rates.
+- [ ] Shipping: free-shipping threshold, studio pickup address and hours, Pudo flat rates
+      (locker, and door per province), Pudo markup and how parcels reach Pudo.
 - [ ] Marketing: abandoned bag reminders (on by default), review request delay.
 - [ ] Returns window, gift message length, VAT (off unless registered).
 
@@ -69,8 +68,6 @@ Use your own email and a low value. Delete nothing afterwards: the history is us
 - [ ] BobPay: order, pay, order turns paid; refund in the BobPay dashboard, then record it on the
       order as a manual refund.
 - [ ] EFT: order, bank details email arrives, _Confirm EFT payment_ on the order in the admin.
-- [ ] Courier: fulfil a paid order, waybill and label print, tracking appears on the customer's
-      order page.
 - [ ] Pudo: search a locker at checkout, check the price includes your markup, pay, _Book Pudo_
       on the order, print the label, tracking appears on the customer's order page.
 - [ ] Pudo to the door: on the "To my door" tab, check the Pudo price changes when you change the

@@ -48,7 +48,7 @@ async function checkout(
   ctx: { userId?: string; customerId?: string } = {},
 ) {
   const cart = await loadCart(db, cartId);
-  const courier = (await getDeliveryOptions(db, cart!, address)).find((o) => o.method === "courier_guy")!;
+  const courier = (await getDeliveryOptions(db, cart!, address)).find((o) => o.method === "pudo_door")!;
   return db.transaction((tx) =>
     createOrderFromCart(
       tx,

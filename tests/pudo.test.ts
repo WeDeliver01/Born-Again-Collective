@@ -436,7 +436,6 @@ describe("pudo at checkout", () => {
     const heavy = await cartWith(1, { weightGrams: 25_000, title: "Heavy Tee" });
     const options = await getDeliveryOptions(db, heavy.cart, address, { lockerId: "CG54" });
     expect(options.some((o) => o.method === "pudo")).toBe(false);
-    expect(options.some((o) => o.method === "courier_guy")).toBe(true);
   });
 
   it("does not quote a locker that is not on Pudo's list", async () => {
@@ -458,7 +457,7 @@ describe("pudo at checkout", () => {
     expect(fetchMock.mock.calls.some((c: unknown[]) => String(c[0]).includes("pudo"))).toBe(false);
   });
 
-  it("prices Pudo to the door live to the typed address, next to the courier", async () => {
+  it("prices Pudo to the door live to the typed address", async () => {
     const calls = pudoApi(fetchMock);
     const { cart } = await cartWith(1);
     const options = await getDeliveryOptions(db, cart, address);
@@ -478,8 +477,8 @@ describe("pudo at checkout", () => {
         amountCents: 15_500,
       }),
     ]);
-    expect(options.some((o) => o.method === "courier_guy")).toBe(true);
-    expect(options.some((o) => o.method === "pudo")).toBe(false);
+    // Pudo is the only courier: nothing else is offered to the door.
+    expect(options.map((o) => o.method)).toEqual(["pudo_door", "pudo_door"]);
     const [q] = await db.select().from(T.checkoutQuotes).where(eq(T.checkoutQuotes.id, door[0]!.quoteId));
     expect(q).toMatchObject({ method: "pudo_door", amountCents: 12_500, costCents: 9_500 });
     expect(calls.find((c) => c.url.endsWith("/rates"))!.body).toMatchObject({
@@ -517,25 +516,25 @@ describe("pudo at checkout", () => {
     expect(rateCalls[0]!.body).toMatchObject({ delivery_address: { terminal_id: "CG54" } });
   });
 
-  it("leaves the door option out when it is switched off or Pudo does not answer", async () => {
-    pudoApi(fetchMock);
-    const { cart } = await cartWith(1);
-    await setupStore({ doorDelivery: false });
-    expect((await getDeliveryOptions(db, cart, address)).some((o) => o.method === "pudo_door")).toBe(false);
-
-    await setupStore({ doorDelivery: true });
+  it("falls back to the flat door price when Pudo does not answer", async () => {
     pudoApi(fetchMock, { "POST /api/v1/rates": () => json({ message: "Server Error" }, 500) });
-    const options = await getDeliveryOptions(db, cart, { ...address, postalCode: "0084" });
-    // No flat price for the door: a guessed price to an address could be far off.
-    expect(options.some((o) => o.method === "pudo_door")).toBe(false);
-    expect(options.some((o) => o.method === "courier_guy")).toBe(true);
+    const { cart } = await cartWith(1);
+    const options = await getDeliveryOptions(db, cart, address);
+    expect(options).toEqual([
+      expect.objectContaining({
+        method: "pudo_door",
+        serviceCode: "pudo-door-flat",
+        amountCents: 12_000,
+        fallback: true,
+      }),
+    ]);
   });
 
-  it("counts Pudo to the door as Pudo for free delivery", async () => {
+  it("gives free delivery to the door when the rule includes it", async () => {
     await updateSetting(db, actor, "shipping.free_threshold", {
       enabled: true,
       thresholdCents: 100,
-      methods: ["pudo"],
+      methods: ["pudo_door"],
     });
     pudoApi(fetchMock);
     const { cart } = await cartWith(1);

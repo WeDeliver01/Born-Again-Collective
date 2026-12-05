@@ -75,7 +75,7 @@ describe("bulk quotes", () => {
           { variantId, quantity: 40, unitPriceCents: 25_000 },
           { description: "Screen setup", quantity: 1, unitPriceCents: 35_000 },
         ],
-        delivery: "courier_guy",
+        delivery: "pudo_door",
         shippingCents: 15_000,
         address,
         note: "",
@@ -101,7 +101,7 @@ describe("bulk quotes", () => {
       db.transaction((tx) =>
         createQuoteOrder(tx, actor, q2.id, {
           lines: [{ variantId, quantity: 40, unitPriceCents: 25_000 }],
-          delivery: "courier_guy",
+          delivery: "pudo_door",
           shippingCents: 0,
           address,
         }),
@@ -133,7 +133,7 @@ describe("bulk quotes", () => {
     const created = await db.transaction((tx) =>
       createQuoteOrder(tx, actor, q.id, {
         lines: [{ description: "Custom banner", quantity: 1, unitPriceCents: 90_000 }],
-        delivery: "courier_guy",
+        delivery: "pudo_door",
         shippingCents: 10_000,
         address,
       }),
@@ -148,7 +148,7 @@ async function deliveredOrder() {
   await addToCart(db, cartId, { variantId: tee.variants[0]!.id, quantity: 1 });
   await addToCart(db, cartId, { variantId: tee.variants[1]?.id ?? tee.variants[0]!.id, quantity: 1 });
   const cart = await loadCart(db, cartId);
-  const courier = (await getDeliveryOptions(db, cart!, address)).find((o) => o.method === "courier_guy")!;
+  const courier = (await getDeliveryOptions(db, cart!, address)).find((o) => o.method === "pudo_door")!;
   const placed = await db.transaction((tx) =>
     createOrderFromCart(
       tx,

@@ -194,7 +194,7 @@ describe("abandoned bag reminders", () => {
     });
     const id = await bag();
     const cart = (await loadCart(db, id))!;
-    const quote = (await getDeliveryOptions(db, cart, address)).find((o) => o.method === "courier_guy")!;
+    const quote = (await getDeliveryOptions(db, cart, address)).find((o) => o.method === "pudo_door")!;
     const input = {
       email: "thandi@example.com",
       phone: "0821234567",
@@ -219,7 +219,7 @@ describe("abandoned bag reminders", () => {
 
     // The customer comes back through the link and pays.
     const again = (await loadCart(db, id))!;
-    const quote2 = (await getDeliveryOptions(db, again, address)).find((o) => o.method === "courier_guy")!;
+    const quote2 = (await getDeliveryOptions(db, again, address)).find((o) => o.method === "pudo_door")!;
     const paid = await db.transaction((tx) =>
       createOrderFromCart(tx, id, { ...input, quoteId: quote2.quoteId }),
     );

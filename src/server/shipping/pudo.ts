@@ -16,7 +16,6 @@ import { logger } from "@/server/logger";
 import { OrderError } from "@/server/orders/lifecycle";
 import type { SettingValue } from "@/server/settings/registry";
 import { getSetting } from "@/server/settings/service";
-import { senderAddress } from "./courier-guy";
 import { parcelsForOrder } from "./packing";
 import {
   applyTracking,
@@ -28,7 +27,8 @@ import {
 import type { Parcel, Rate } from "./types";
 
 /**
- * Pudo lockers through The Courier Guy Locker API (docs at api-pudo.co.za).
+ * Pudo, to a locker or a door, through The Courier Guy Locker API (docs at api-pudo.co.za). Pudo
+ * is the store's only courier.
  *
  * - Every call except labels is under /api/v1 with `Authorization: Bearer <key>`. The docs print
  *   the paths without /api/v1 on api-tcg.co.za; the live hosts answer at /api/v1 and say
@@ -395,6 +395,22 @@ export function pudoMobile(phone: string): string {
   return digits;
 }
 
+/** The store address a courier collects from, or null until Store profile has it. */
+export function senderAddress(p: StoreProfile): Address | null {
+  if (!p.addressLine1 || !p.city || !p.province || !p.postalCode) return null;
+  return {
+    firstName: p.name,
+    lastName: "",
+    phone: p.supportPhone,
+    company: p.name,
+    line1: p.addressLine1,
+    line2: p.addressLine2 || undefined,
+    city: p.city,
+    province: p.province,
+    postalCode: p.postalCode,
+  };
+}
+
 type Origin = { kind: "collect"; address: Address } | { kind: "dropoff"; lockerId: string };
 
 async function originFor(db: DbOrTx, setting: PudoSetting): Promise<Origin | null> {
@@ -575,8 +591,8 @@ export async function pudoCheckoutRate(
 
 /**
  * The checkout's Pudo to your door options: Pudo's live prices to the address the customer typed,
- * with the store's markup. Null when Pudo is not set up in Integrations or door delivery is off;
- * an empty list when Pudo has no price for that address. There is no flat rate for the door.
+ * with the store's markup. Null when Pudo is not set up in Integrations (the checkout then uses the
+ * flat door rate); an empty list when Pudo has no price for that address.
  */
 export async function pudoDoorCheckoutRates(
   db: DbOrTx,
@@ -585,7 +601,7 @@ export async function pudoDoorCheckoutRates(
   const creds = await getIntegrationCredentials(db, "pudo");
   if (!creds?.config.apiKey) return null;
   const setting = await getSetting(db, "shipping.pudo");
-  if (!setting.enabled || !setting.doorDelivery) return null;
+  if (!setting.enabled) return null;
   const a = req.address;
   const where = [
     a.company ?? "",
@@ -702,9 +718,9 @@ async function findExistingBooking(
 }
 
 /**
- * Book Pudo for an order, to the customer's locker or door, at Pudo's price now. The same three steps as
- * The Courier Guy: claim the order with a placeholder (committed), call Pudo outside any
- * transaction, then record the result, so a double click or a crash never books twice.
+ * Book Pudo for an order, to the customer's locker or door, at Pudo's price now. Three steps: claim
+ * the order with a placeholder (committed), call Pudo outside any transaction, then record the
+ * result, so a double click or a crash never books twice.
  */
 export async function bookPudo(db: Db, actor: Actor, orderId: string) {
   const { order, placeholderId, parcels } = await db.transaction(async (tx) => {
@@ -735,9 +751,10 @@ export async function bookPudo(db: Db, actor: Actor, orderId: string) {
 
   try {
     const creds = await credsOrThrow(db);
-    const [setting, profile] = await Promise.all([
+    const [setting, profile, booking] = await Promise.all([
       getSetting(db, "shipping.pudo"),
       getSetting(db, "store.profile"),
+      getSetting(db, "shipping.booking"),
     ]);
     const origin = await originFor(db, setting);
     if (!origin)
@@ -776,7 +793,9 @@ export async function bookPudo(db: Db, actor: Actor, orderId: string) {
           },
           service_level_code: serviceCode,
           customer_reference: order.number,
-          special_instructions_collection: `Order ${order.number}`,
+          special_instructions_collection: [`Order ${order.number}`, booking.collectionInstructions.trim()]
+            .filter(Boolean)
+            .join(". "),
           opt_in_rates: [],
           opt_in_time_based_rates: [],
           collection_min_date: now,

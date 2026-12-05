@@ -27,7 +27,7 @@ export interface CheckoutProps {
   provinces: readonly string[];
   paymentMethods: { method: string; label: string; detail: string }[];
   pickup: { enabled: boolean; address: string; hours: string };
-  /** search: customers pick from Pudo's own list (Pudo set up in Integrations). */
+  /** Pudo (door and lockers). search: customers pick from Pudo's own list (Pudo set up in Integrations). */
   lockers: { enabled: boolean; finderUrl: string; search: boolean };
   subtotalCents: number;
   discountCents: number;
@@ -73,7 +73,10 @@ function F({
 export function CheckoutForm(p: CheckoutProps) {
   const [state, action, pending] = useActionState(placeOrderAction, idleStore);
   const submissionKey = useSubmissionKey(state);
-  const [type, setType] = useState<"delivery" | "locker" | "pickup">("delivery");
+  // Pudo delivers to the door and to lockers; without it, collection is the only way.
+  const [type, setType] = useState<"delivery" | "locker" | "pickup">(
+    p.lockers.enabled || !p.pickup.enabled ? "delivery" : "pickup",
+  );
   const [addr, setAddr] = useState<Record<string, string>>(
     p.initial.address ?? {
       line1: "",
@@ -148,7 +151,7 @@ export function CheckoutForm(p: CheckoutProps) {
         ? o.method === "pickup"
         : type === "locker"
           ? o.method === "pudo"
-          : o.method === "courier_guy" || o.method === "pudo_door",
+          : o.method === "pudo_door",
     );
     setOptions(wanted);
     setDeliveryMsg(
@@ -190,8 +193,12 @@ export function CheckoutForm(p: CheckoutProps) {
   const vat = p.vatRatePercent ? Math.round((total * p.vatRatePercent) / (100 + p.vatRatePercent)) : 0;
   const tabs = useMemo(
     () => [
-      { key: "delivery" as const, label: "To my door" },
-      ...(p.lockers.enabled ? [{ key: "locker" as const, label: "Pudo locker" }] : []),
+      ...(p.lockers.enabled
+        ? [
+            { key: "delivery" as const, label: "To my door" },
+            { key: "locker" as const, label: "Pudo locker" },
+          ]
+        : []),
       ...(p.pickup.enabled ? [{ key: "pickup" as const, label: "Collect" }] : []),
     ],
     [p.lockers.enabled, p.pickup.enabled],

@@ -117,21 +117,42 @@ export const settingDefinitions = {
     schema: z.object({
       enabled: z.boolean(),
       thresholdCents: cents,
-      methods: z.array(z.enum(["courier_guy", "pudo"])).min(1),
+      // Saved before Pudo delivered to the door, "courier_guy" meant door delivery.
+      methods: z.preprocess(
+        (v) =>
+          Array.isArray(v)
+            ? [...new Set(v.map((m) => (m === "courier_guy" ? "pudo_door" : m)))].filter(
+                (m) => m === "pudo" || m === "pudo_door",
+              )
+            : v,
+        z.array(z.enum(["pudo", "pudo_door"])).min(1),
+      ),
     }),
-    default: { enabled: false, thresholdCents: 100_000, methods: ["courier_guy", "pudo"] },
+    default: { enabled: false, thresholdCents: 100_000, methods: ["pudo", "pudo_door"] },
   },
   "shipping.fallback_rates": {
     group: "Shipping",
-    label: "Courier fallback rates",
+    label: "Pudo flat rates",
     description:
-      "Flat rates used at checkout when a courier's rate API does not answer in time, so a sale is never lost.",
-    schema: z.object({
-      courierGuyDefaultCents: cents,
-      courierGuyByProvince: z.partialRecord(province, cents),
-      pudoCents: cents,
-    }),
-    default: { courierGuyDefaultCents: 12_000, courierGuyByProvince: {}, pudoCents: 6_500 },
+      "Flat Pudo prices used at checkout when Pudo's live prices do not answer in time, so a sale is never lost. Without Pudo in Integrations these are the prices.",
+    // Saved before Pudo delivered to the door, the door rates were The Courier Guy's.
+    schema: z.preprocess(
+      (v) => {
+        if (!v || typeof v !== "object") return v;
+        const { courierGuyDefaultCents, courierGuyByProvince, ...rest } = v as Record<string, unknown>;
+        return {
+          ...(courierGuyDefaultCents !== undefined ? { doorDefaultCents: courierGuyDefaultCents } : {}),
+          ...(courierGuyByProvince !== undefined ? { doorByProvince: courierGuyByProvince } : {}),
+          ...rest,
+        };
+      },
+      z.object({
+        doorDefaultCents: cents,
+        doorByProvince: z.partialRecord(province, cents),
+        pudoCents: cents,
+      }),
+    ),
+    default: { doorDefaultCents: 12_000, doorByProvince: {}, pudoCents: 6_500 },
   },
   "shipping.pickup": {
     group: "Shipping",
@@ -144,7 +165,7 @@ export const settingDefinitions = {
     group: "Shipping",
     label: "Pudo",
     description:
-      "Let customers collect from a Pudo locker, and with door delivery on, have Pudo deliver to their address. With Pudo switched on in Integrations, customers search for their locker at checkout and pay Pudo's live price to that locker for the box their order fits in, or Pudo's live price to their address, plus your markup below; you book, print labels and track from the order. Without it, customers type their locker's name, pay the Pudo flat rate under Courier fallback rates, and you book in the Pudo portal; door delivery needs Pudo in Integrations. The flat rate is also used if Pudo does not answer in time for a locker.",
+      "Pudo delivers every order: to a Pudo locker the customer chooses, or to their door. With Pudo switched on in Integrations, customers search for their locker at checkout and pay Pudo's live price to that locker, or to their address, plus your markup below; you book, print labels and track from the order. Without it, customers type their locker's name, pay the prices under Pudo flat rates, and you book in the Pudo portal. The flat rates are also used if Pudo does not answer in time.",
     schema: z
       .object({
         enabled: z.boolean(),
@@ -153,8 +174,6 @@ export const settingDefinitions = {
         /** How parcels reach Pudo: a courier collects from the store address, or you drop them at a locker. */
         origin: z.enum(["collect", "dropoff"]).default("collect"),
         originLockerId: z.string().trim().max(20).default(""),
-        /** Also offer Pudo to the customer's address, priced live to that address. */
-        doorDelivery: z.boolean().default(true),
         markupPercent: z.number().int().min(0).max(300).default(0),
         markupFlatCents: cents.default(0),
         roundUpToCents: cents.max(10_000).default(0),
@@ -164,11 +183,10 @@ export const settingDefinitions = {
         message: "Enter the code of the locker you drop parcels at",
       }),
     default: {
-      enabled: false,
+      enabled: true,
       finderUrl: "https://www.pudo.co.za",
       origin: "collect",
       originLockerId: "",
-      doorDelivery: true,
       markupPercent: 0,
       markupFlatCents: 0,
       roundUpToCents: 0,
@@ -186,12 +204,11 @@ export const settingDefinitions = {
   },
   "shipping.booking": {
     group: "Shipping",
-    label: "Courier bookings",
+    label: "Pudo bookings and tracking",
     description:
-      "Used when you book The Courier Guy from an order. Parcels are collected from the address in Store profile.",
+      "Used when you book Pudo from an order. When a courier collects, it collects from the address in Store profile.",
     schema: z.object({
       collectionInstructions: z.string().max(240),
-      defaultServiceCode: z.string().trim().max(20),
       trackingUrlTemplate: z.union([
         z
           .string()
@@ -203,7 +220,6 @@ export const settingDefinitions = {
     }),
     default: {
       collectionInstructions: "",
-      defaultServiceCode: "ECO",
       trackingUrlTemplate: "",
       trackEveryMinutes: 60,
     },

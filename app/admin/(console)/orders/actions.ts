@@ -21,7 +21,6 @@ import {
 } from "@/server/orders/lifecycle";
 import { confirmPendingRefund, refundOrder } from "@/server/payments/refunds";
 import { randsToCents } from "@/server/settings/fields";
-import { bookCourierGuy, cancelCourierGuy, trackCourierGuy } from "@/server/shipping/courier-guy";
 import { bookPudo, cancelPudo, trackPudo } from "@/server/shipping/pudo";
 import { createManualShipment, SHIPMENT_STATUS_LABELS } from "@/server/shipping/shipments";
 
@@ -191,20 +190,6 @@ async function runCourier(orderId: string, fn: (actor: Actor) => Promise<string>
   }
 }
 
-export async function bookCourierAction(
-  orderId: string,
-  _: ActionState,
-  form: FormData,
-): Promise<ActionState> {
-  return runCourier(orderId, async (actor) => {
-    const s = await bookCourierGuy(getDb(), actor, orderId, {
-      serviceCode: str(form, "serviceCode"),
-      specialInstructions: str(form, "instructions"),
-    });
-    return `Booked. Waybill ${s.trackingReference ?? ""}. The customer has been emailed.`;
-  });
-}
-
 export async function bookPudoAction(orderId: string, _: ActionState, _form: FormData): Promise<ActionState> {
   return runCourier(orderId, async (actor) => {
     const s = await bookPudo(getDb(), actor, orderId);
@@ -229,7 +214,7 @@ export async function manualShipmentAction(
   return runAdmin(async ({ tx, actor }) => {
     const carrier = str(form, "carrier");
     await createManualShipment(tx, actor, orderId, {
-      carrier: carrier === "pudo" || carrier === "courier_guy" ? carrier : "other",
+      carrier: carrier === "pudo" ? "pudo" : "other",
       carrierName: str(form, "carrierName"),
       trackingReference: str(form, "trackingReference"),
       trackingUrl: str(form, "trackingUrl"),
@@ -246,8 +231,9 @@ export async function trackNowAction(
   _form: FormData,
 ): Promise<ActionState> {
   return runCourier(orderId, async () => {
-    const track = (await shipmentProvider(shipmentId)) === "pudo" ? trackPudo : trackCourierGuy;
-    const status = await getDb().transaction((tx) => track(tx, shipmentId));
+    if ((await shipmentProvider(shipmentId)) !== "pudo")
+      throw new OrderError("Only parcels booked with Pudo from here are tracked automatically.");
+    const status = await getDb().transaction((tx) => trackPudo(tx, shipmentId));
     return status ? `Tracking checked: ${SHIPMENT_STATUS_LABELS[status]}` : "The courier had no update.";
   });
 }
@@ -259,8 +245,8 @@ export async function cancelShipmentAction(
   form: FormData,
 ): Promise<ActionState> {
   return runCourier(orderId, async (actor) => {
-    const cancel = (await shipmentProvider(shipmentId)) === "pudo" ? cancelPudo : cancelCourierGuy;
-    await cancel(getDb(), actor, shipmentId, str(form, "reason") || "Cancelled by admin");
+    // Pudo bookings are cancelled with Pudo; anything else (recorded by hand) is only marked cancelled.
+    await cancelPudo(getDb(), actor, shipmentId, str(form, "reason") || "Cancelled by admin");
     return "Shipment cancelled. The order is back to being prepared.";
   });
 }

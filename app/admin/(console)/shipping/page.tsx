@@ -4,7 +4,6 @@ import Link from "next/link";
 import { ActionForm } from "@/admin/action-form";
 import { getDb, schema } from "@/db/client";
 import { SHIPMENT_STATUSES, type ShipmentStatus } from "@/db/schema/fulfilment";
-import { webhookUrl } from "@/server/payments/webhooks";
 import { CARRIER_NAMES, SHIPMENT_STATUS_LABELS } from "@/server/shipping/shipments";
 import { buttonClass } from "@/ui/button";
 import { Field, Input } from "@/ui/form";
@@ -200,20 +199,9 @@ export default async function Shipping({ searchParams }: { searchParams: Promise
         <CardHeader title="Tracking updates" />
         <div className="space-y-3 px-6 py-5 text-sm text-ink-soft">
           <p>
-            Courier Guy shipments are checked automatically on the schedule set in Business rules, Courier
-            bookings. For updates as they happen, add a tracking webhook in the ShipLogic portal:
-          </p>
-          <p>
-            URL: <code className="font-mono text-[13px] break-all text-ink">{webhookUrl("shiplogic")}</code>
-          </p>
-          <p>
-            Auth key: the same value you saved as the tracking webhook auth key under Integrations, The
-            Courier Guy.
-          </p>
-          <p>
-            Pudo parcels booked from an order are checked on the same schedule. Parcels booked elsewhere (the
-            Pudo portal, other couriers) are tracked on the courier's own site. Mark them delivered from the
-            order when they arrive.
+            Pudo parcels booked from an order are checked automatically on the schedule set in Business rules,
+            Pudo bookings and tracking. Parcels booked elsewhere (the Pudo portal, another courier) are
+            tracked on that courier's own site. Mark them delivered from the order when they arrive.
           </p>
         </div>
       </Card>

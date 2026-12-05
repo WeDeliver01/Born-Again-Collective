@@ -333,7 +333,7 @@ export const SECTIONS = {
         {
           icon: "truck",
           title: "Delivered nationwide",
-          text: "The Courier Guy to your door or a Pudo locker.",
+          text: "Pudo to your door or a Pudo locker.",
         },
         { icon: "lock", title: "Secure payment", text: "Card through Yoco or BobPay, or EFT." },
         { icon: "gift", title: "Made to give", text: "Gift boxes with a handwritten message card." },

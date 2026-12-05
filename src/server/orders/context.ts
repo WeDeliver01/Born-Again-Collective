@@ -19,6 +19,7 @@ export function orderUrl(o: { number: string; accessToken: string }): string {
 }
 
 export const DELIVERY_LABELS: Record<string, string> = {
+  // Orders from before Pudo was the only courier.
   courier_guy: "The Courier Guy",
   pudo: "Pudo locker",
   pudo_door: "Pudo to your door",

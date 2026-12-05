@@ -164,7 +164,7 @@ export const quoteOrderSchema = z
       )
       .min(1, "Add at least one line")
       .max(50),
-    delivery: z.enum(["courier_guy", "pickup"]),
+    delivery: z.enum(["pudo_door", "pickup"]),
     shippingCents: z.number().int().min(0).max(1_000_000),
     address: addressSchema.nullable(),
     note: z.string().trim().max(1_000).default(""),
@@ -178,7 +178,7 @@ export const quoteOrderSchema = z
           message: "Choose a product or describe it",
         });
     });
-    if (v.delivery === "courier_guy" && !v.address)
+    if (v.delivery === "pudo_door" && !v.address)
       ctx.addIssue({ code: "custom", path: ["address"], message: "Enter the delivery address" });
   });
 export type QuoteOrderInput = z.input<typeof quoteOrderSchema>;
@@ -256,9 +256,9 @@ export async function createQuoteOrder(
           fallback: false,
         }
       : {
-          method: "courier_guy",
+          method: "pudo_door",
           serviceCode: "quote",
-          serviceName: "The Courier Guy, door to door",
+          serviceName: "Pudo to your door",
           amountCents: input.shippingCents,
           fallback: true,
         };

@@ -136,7 +136,7 @@ describe("totals", () => {
   it("free shipping threshold by method", () => {
     const rule = { enabled: true, thresholdCents: 100_000, methods: ["pudo"] };
     expect(freeShipping(rule, 120_000, "pudo").qualifies).toBe(true);
-    expect(freeShipping(rule, 120_000, "courier_guy").qualifies).toBe(false);
+    expect(freeShipping(rule, 120_000, "pudo_door").qualifies).toBe(false);
     expect(freeShipping(rule, 80_000).remainingCents).toBe(20_000);
   });
 });
