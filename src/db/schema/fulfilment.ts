@@ -103,7 +103,7 @@ export const checkoutQuotes = pgTable(
   {
     id: id(),
     cartId: uuid("cart_id").notNull(),
-    method: text("method", { enum: ["courier_guy", "pudo", "pickup"] }).notNull(),
+    method: text("method", { enum: ["courier_guy", "pudo", "pudo_door", "pickup"] }).notNull(),
     serviceCode: text("service_code").notNull(),
     serviceName: text("service_name").notNull(),
     amountCents: integer("amount_cents").notNull(),

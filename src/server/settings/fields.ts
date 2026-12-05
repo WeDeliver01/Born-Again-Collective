@@ -88,7 +88,7 @@ export const settingFields: Record<SettingKey, SettingField[]> = {
       type: "multiselect",
       options: [
         { value: "courier_guy", label: "The Courier Guy" },
-        { value: "pudo", label: "Pudo lockers" },
+        { value: "pudo", label: "Pudo (locker and door)" },
       ],
     },
   ],
@@ -109,7 +109,13 @@ export const settingFields: Record<SettingKey, SettingField[]> = {
     { path: "hours", label: "Collection hours", type: "textarea" },
   ],
   "shipping.pudo": [
-    { path: "enabled", label: "Offer Pudo lockers", type: "boolean" },
+    { path: "enabled", label: "Offer Pudo", type: "boolean" },
+    {
+      path: "doorDelivery",
+      label: "Also offer Pudo to the customer's door",
+      type: "boolean",
+      help: "Priced live to the address the customer types. Needs Pudo switched on in Integrations.",
+    },
     {
       path: "finderUrl",
       label: "Locker finder link",
@@ -122,8 +128,8 @@ export const settingFields: Record<SettingKey, SettingField[]> = {
       type: "select",
       options: ["collect", "dropoff"],
       optionLabels: {
-        collect: "A courier collects from the store address (door to locker)",
-        dropoff: "I drop parcels at a locker (locker to locker, usually cheaper)",
+        collect: "A courier collects from the store address",
+        dropoff: "I drop parcels at a locker (usually cheaper)",
       },
     },
     {

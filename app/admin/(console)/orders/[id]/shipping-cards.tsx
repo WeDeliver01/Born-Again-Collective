@@ -5,7 +5,7 @@ import { getIntegrationCredentials } from "@/server/integrations/service";
 import { getSetting } from "@/server/settings/service";
 import { courierGuyRates } from "@/server/shipping/courier-guy";
 import { parcelsForOrder } from "@/server/shipping/packing";
-import { type PudoQuote, pudoQuoteForOrder } from "@/server/shipping/pudo";
+import { type PudoQuote, pudoDoorQuoteForOrder, pudoQuoteForOrder } from "@/server/shipping/pudo";
 import { CARRIER_NAMES, SHIPMENT_STATUS_LABELS } from "@/server/shipping/shipments";
 import type { Rate } from "@/server/shipping/types";
 import { Field, Input, Select } from "@/ui/form";
@@ -53,6 +53,13 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
   const db = getDb();
   const isCourier = o.delivery?.method === "courier_guy";
   const locker = o.delivery?.method === "pudo" ? o.delivery.locker : undefined;
+  const door = o.delivery?.method === "pudo_door" ? o.shippingAddress : null;
+  const isPudo = Boolean(locker || door);
+  const pudoTo = locker
+    ? `${locker.name}${locker.address ? `, ${locker.address}` : ""}`
+    : door
+      ? `the customer's door, ${[door.line1, door.suburb, door.city, door.postalCode].filter(Boolean).join(", ")}`
+      : "";
   let pudoReady = false;
   let pudoQuote: PudoQuote | null = null;
   let pudoOrigin: { origin: "collect" | "dropoff"; originLockerId: string } | null = null;
@@ -81,7 +88,7 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
         }).catch(() => null)) ?? [];
   }
 
-  if (canShip && locker) {
+  if (canShip && isPudo) {
     const [creds, setting] = await Promise.all([
       getIntegrationCredentials(db, "pudo"),
       getSetting(db, "shipping.pudo"),
@@ -89,7 +96,11 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
     pudoReady = Boolean(creds);
     pudoOrigin = setting;
     parcels = await parcelsForOrder(db, o.id);
-    if (pudoReady) pudoQuote = await pudoQuoteForOrder(db, o.id, locker.id).catch(() => null);
+    if (pudoReady)
+      pudoQuote = await (locker
+        ? pudoQuoteForOrder(db, o.id, locker.id)
+        : pudoDoorQuoteForOrder(db, o.id)
+      ).catch(() => null);
   }
   const paid = o.shippingCents;
 
@@ -102,7 +113,11 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
             ? pudoReady
               ? `Pudo locker: ${locker.name} (${locker.id}).`
               : `Pudo locker: ${locker.name}. Book it in the Pudo portal, then record the tracking number below.`
-            : undefined
+            : canShip && door
+              ? pudoReady
+                ? "Pudo to the customer's door."
+                : "Pudo to the customer's door. Switch on Pudo in Integrations to book from here, or book it in the Pudo portal and record the tracking number below."
+              : undefined
         }
       />
       <div className="space-y-8 px-6 py-6">
@@ -169,21 +184,23 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
           )
         ) : null}
 
-        {canShip && locker && pudoReady ? (
+        {canShip && isPudo && pudoReady ? (
           <section className="space-y-3">
             <h3 className="text-[15px] font-medium">Book Pudo</h3>
             <div className="space-y-1 text-[13px] text-muted">
               <p>
-                To {locker.name}
-                {locker.address ? `, ${locker.address}` : ""}.{" "}
-                {parcels.length === 1 ? "1 parcel" : `${parcels.length} parcels`}:{" "}
+                To {pudoTo}. {parcels.length === 1 ? "1 parcel" : `${parcels.length} parcels`}:{" "}
                 {parcels.map(fmtParcel).join("; ")}.
               </p>
               {pudoQuote?.kind === "price" ? (
                 <p>
                   Pudo charges {formatMoney(pudoQuote.price.costCents)} now
-                  {pudoQuote.price.boxName ? ` for a ${pudoQuote.price.boxName} box` : ""}. The customer paid{" "}
-                  {formatMoney(paid)} for delivery
+                  {pudoQuote.price.boxName
+                    ? ` for a ${pudoQuote.price.boxName} box`
+                    : door
+                      ? ` for ${pudoQuote.price.serviceName}`
+                      : ""}
+                  . The customer paid {formatMoney(paid)} for delivery
                   {paid >= pudoQuote.price.costCents
                     ? `, so you keep ${formatMoney(paid - pudoQuote.price.costCents)}.`
                     : `, ${formatMoney(pudoQuote.price.costCents - paid)} less than Pudo's price.`}
@@ -209,7 +226,7 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
                 action={bookPudoAction.bind(null, o.id)}
                 submitLabel="Book Pudo"
                 variant="gold"
-                confirm={`Book Pudo to ${locker.name} for this order?`}
+                confirm={`Book Pudo to ${locker ? locker.name : "the customer's door"} for this order?`}
               />
             ) : null}
           </section>
@@ -228,7 +245,7 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
                   <Select
                     id="carrier"
                     name="carrier"
-                    defaultValue={o.delivery?.method === "pudo" ? "pudo" : "courier_guy"}
+                    defaultValue={o.delivery?.method?.startsWith("pudo") ? "pudo" : "courier_guy"}
                   >
                     <option value="pudo">Pudo</option>
                     <option value="courier_guy">The Courier Guy</option>

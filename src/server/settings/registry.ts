@@ -142,9 +142,9 @@ export const settingDefinitions = {
   },
   "shipping.pudo": {
     group: "Shipping",
-    label: "Pudo lockers",
+    label: "Pudo",
     description:
-      "Let customers collect from a Pudo locker. With Pudo switched on in Integrations, customers search for their locker at checkout and pay Pudo's live price for the box their order fits in, plus your markup below; you book, print labels and track from the order. Without it, customers type their locker's name, pay the Pudo flat rate under Courier fallback rates, and you book in the Pudo portal. The flat rate is also used if Pudo does not answer in time.",
+      "Let customers collect from a Pudo locker, and with door delivery on, have Pudo deliver to their address. With Pudo switched on in Integrations, customers search for their locker at checkout and pay Pudo's live price to that locker for the box their order fits in, or Pudo's live price to their address, plus your markup below; you book, print labels and track from the order. Without it, customers type their locker's name, pay the Pudo flat rate under Courier fallback rates, and you book in the Pudo portal; door delivery needs Pudo in Integrations. The flat rate is also used if Pudo does not answer in time for a locker.",
     schema: z
       .object({
         enabled: z.boolean(),
@@ -153,6 +153,8 @@ export const settingDefinitions = {
         /** How parcels reach Pudo: a courier collects from the store address, or you drop them at a locker. */
         origin: z.enum(["collect", "dropoff"]).default("collect"),
         originLockerId: z.string().trim().max(20).default(""),
+        /** Also offer Pudo to the customer's address, priced live to that address. */
+        doorDelivery: z.boolean().default(true),
         markupPercent: z.number().int().min(0).max(300).default(0),
         markupFlatCents: cents.default(0),
         roundUpToCents: cents.max(10_000).default(0),
@@ -166,6 +168,7 @@ export const settingDefinitions = {
       finderUrl: "https://www.pudo.co.za",
       origin: "collect",
       originLockerId: "",
+      doorDelivery: true,
       markupPercent: 0,
       markupFlatCents: 0,
       roundUpToCents: 0,

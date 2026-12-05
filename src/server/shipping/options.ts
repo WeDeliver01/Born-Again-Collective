@@ -12,7 +12,7 @@ import { getSetting } from "@/server/settings/service";
 import { parcelsFor } from "./packing";
 import "./register";
 import { rateProviders } from "./providers";
-import { pudoCheckoutRate } from "./pudo";
+import { pudoCheckoutRate, pudoDoorCheckoutRates } from "./pudo";
 import type { Rate } from "./types";
 
 const QUOTE_MINUTES = 30;
@@ -99,6 +99,20 @@ export async function getDeliveryChoices(
       })),
     );
     const declared = cart.totals.subtotalCents - cart.totals.discountCents;
+    // Pudo to the door is priced to the typed address, so it is only asked for when the customer is
+    // looking at delivery to their door (no locker chosen). Asked alongside the courier, not after it.
+    const door: Promise<Rate[]> =
+      pudo.enabled && pudo.doorDelivery && !opts.lockerId
+        ? withTimeout(
+            pudoDoorCheckoutRates(db, { address, parcels, correlationId: cart.id }),
+            LIVE_TIMEOUT_MS,
+          )
+            .then((r) => r ?? [])
+            .catch((err) => {
+              logger.warn({ err, method: "pudo_door" }, "live delivery rate failed, door option left out");
+              return [];
+            })
+        : Promise.resolve([]);
     for (const provider of rateProviders()) {
       if (provider.method === "pudo") continue;
       let live: Rate[] | null = null;
@@ -143,13 +157,18 @@ export async function getDeliveryChoices(
       else if (live?.kind === "unavailable") pudoUnavailable = live.reason;
       else rates.push({ ...fallbackRate("pudo", address, fallbackRates, opts.lockerName), fallback: failed });
     }
+    rates.push(...(await door).map((r) => ({ ...r, fallback: false })));
   }
   const after = cart.totals.subtotalCents - cart.totals.discountCents;
   const couponFree = Boolean(cart.coupon?.ok && cart.coupon.freeShipping);
-  const key = addressKey(address, opts.lockerId);
+  // A locker price is for that locker; every other price is for the address.
+  const keyFor = (method: DeliveryMethod) =>
+    addressKey(address, method === "pudo" ? opts.lockerId : undefined);
   const expiresAt = new Date(Date.now() + QUOTE_MINUTES * 60_000);
   const priced = rates.map((r) => {
-    const free = r.method !== "pickup" && (couponFree || freeShipping(freeRule, after, r.method).qualifies);
+    // The free delivery rule's "Pudo" covers both the locker and the door.
+    const ruleMethod = r.method === "pudo_door" ? "pudo" : r.method;
+    const free = r.method !== "pickup" && (couponFree || freeShipping(freeRule, after, ruleMethod).qualifies);
     return { ...r, amount: free ? 0 : r.amountCents };
   });
   // One insert for every option: each round trip to the database is felt at checkout.
@@ -166,7 +185,7 @@ export async function getDeliveryChoices(
             costCents: r.costCents ?? null,
             fallback: r.fallback,
             estimate: r.estimate ?? null,
-            addressKey: key,
+            addressKey: keyFor(r.method),
             expiresAt,
           })),
         )

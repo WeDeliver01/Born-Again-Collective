@@ -105,10 +105,10 @@ export const integrations = [
   },
   {
     key: "pudo",
-    name: "Pudo lockers",
+    name: "Pudo",
     category: "shipping",
     purpose:
-      "Locker search and live locker prices at checkout (with your markup from Business rules), plus booking, waybills, labels and tracking from the order.",
+      "Locker search and live prices to a locker or the customer's door at checkout (with your markup from Business rules), plus booking, waybills, labels and tracking from the order.",
     hasModes: true,
     docsUrl: "https://api-pudo.co.za",
     fields: [

@@ -73,6 +73,8 @@ Use your own email and a low value. Delete nothing afterwards: the history is us
       order page.
 - [ ] Pudo: search a locker at checkout, check the price includes your markup, pay, _Book Pudo_
       on the order, print the label, tracking appears on the customer's order page.
+- [ ] Pudo to the door: on the "To my door" tab, check the Pudo price changes when you change the
+      address, pay, _Book Pudo_ on the order and check the waybill shows your address.
 - [ ] Pickup: mark ready, customer email arrives, mark collected.
 - [ ] Abandoned bag: start checkout with your email, leave; the reminder arrives after an hour, its
       link restores the bag, its stop link works.

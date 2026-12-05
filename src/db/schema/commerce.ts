@@ -220,7 +220,7 @@ export const ORDER_STATUSES = [
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const PAYMENT_METHODS = ["yoco", "bobpay", "eft"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
-export const DELIVERY_METHODS = ["courier_guy", "pudo", "pickup"] as const;
+export const DELIVERY_METHODS = ["courier_guy", "pudo", "pudo_door", "pickup"] as const;
 export type DeliveryMethod = (typeof DELIVERY_METHODS)[number];
 
 export interface DeliverySelection {

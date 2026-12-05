@@ -148,7 +148,7 @@ export function CheckoutForm(p: CheckoutProps) {
         ? o.method === "pickup"
         : type === "locker"
           ? o.method === "pudo"
-          : o.method === "courier_guy",
+          : o.method === "courier_guy" || o.method === "pudo_door",
     );
     setOptions(wanted);
     setDeliveryMsg(
@@ -177,11 +177,20 @@ export function CheckoutForm(p: CheckoutProps) {
   }, [type, addressComplete, fetchOptions, lockerKey]);
 
   const chosen = options.find((o) => o.quoteId === quoteId);
+  // Where each price is for, so a locker price is never read as a price to the typed address.
+  const destination = (o: Option) =>
+    o.method === "pudo"
+      ? o.detail
+        ? `Collect from ${o.detail}`
+        : null
+      : o.method === "pickup"
+        ? null
+        : `To ${[addr.line1, addr.suburb || addr.city].filter(Boolean).join(", ")}`;
   const total = p.subtotalCents - p.discountCents + (chosen?.amountCents ?? 0);
   const vat = p.vatRatePercent ? Math.round((total * p.vatRatePercent) / (100 + p.vatRatePercent)) : 0;
   const tabs = useMemo(
     () => [
-      { key: "delivery" as const, label: "Courier to my door" },
+      { key: "delivery" as const, label: "To my door" },
       ...(p.lockers.enabled ? [{ key: "locker" as const, label: "Pudo locker" }] : []),
       ...(p.pickup.enabled ? [{ key: "pickup" as const, label: "Collect" }] : []),
     ],
@@ -324,8 +333,8 @@ export function CheckoutForm(p: CheckoutProps) {
                 <div className="space-y-2 sm:col-span-2">
                   <LockerPicker value={picked} onChange={setPicked} error={errors.locker} />
                   <p className="text-[13px] text-muted">
-                    Pudo sends you a collection code when your parcel is in the locker. Your address below is
-                    used for your invoice.
+                    The price is for delivery to the locker you choose here. Pudo sends you a collection code
+                    when your parcel is in it. Your address below is only for your invoice.
                   </p>
                 </div>
               ) : null}
@@ -349,7 +358,7 @@ export function CheckoutForm(p: CheckoutProps) {
                       </>
                     ) : null}
                     Pudo sends you a collection code when your parcel is in the locker. Your address below is
-                    used for the courier's records and your invoice.
+                    only for the courier's records and your invoice.
                   </p>
                 </div>
               ) : null}
@@ -480,6 +489,9 @@ export function CheckoutForm(p: CheckoutProps) {
                   />
                   <span className="flex-1">
                     {o.serviceName}
+                    {destination(o) ? (
+                      <span className="block text-[13px] text-ink-soft">{destination(o)}</span>
+                    ) : null}
                     {o.estimate ? <span className="block text-[13px] text-muted">{o.estimate}</span> : null}
                   </span>
                   <span className="font-medium">

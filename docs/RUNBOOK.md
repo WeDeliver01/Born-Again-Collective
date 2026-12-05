@@ -157,13 +157,15 @@ cause is fixed.
   Shipping** in ShipLogic with that key. Without it, tracking is still checked on a schedule.
 - **Admin > Business rules > Shipping**: studio pickup address and hours, Pudo locker price and
   fallback courier rates (used when ShipLogic or Pudo does not answer).
-- **Admin > Integrations > Pudo lockers**: the Pudo API key. Sandbox mode uses Pudo's sandbox and
+- **Admin > Integrations > Pudo**: the Pudo API key. Sandbox mode uses Pudo's sandbox and
   needs a sandbox key. With it on, customers search Pudo's lockers at checkout and pay Pudo's live
   price plus your markup.
-- **Admin > Business rules > Shipping > Pudo lockers**: switch lockers on, choose whether a courier
+- **Admin > Business rules > Shipping > Pudo**: switch Pudo on, choose whether Pudo also delivers
+  to the customer's door (priced live to their address, needs the API key), choose whether a courier
   collects from the store address or you drop parcels at a locker (enter its code), and set the
-  markup: a percentage, a fixed amount per order, and the step to round up to.
-- **Booking Pudo**: on a paid locker order, _Book Pudo_ shows Pudo's price now against what the
+  markup: a percentage, a fixed amount per order, and the step to round up to. The markup applies
+  to locker and door prices.
+- **Booking Pudo**: on a paid locker or Pudo door order, _Book Pudo_ shows Pudo's price now against what the
   customer paid, then books it. Print the waybill or sticker from the shipment. For drop-off, the
   PIN to open the locker door is shown on the shipment. Tracking is checked on the courier schedule.
 - **Without a Pudo API key**, book locker orders in the Pudo app, then use _Mark shipped_ on the

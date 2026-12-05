@@ -31,6 +31,6 @@ export interface Rate {
 
 /** A courier the checkout can ask for live prices. Returns null when not set up or switched off. */
 export interface RateProvider {
-  method: Exclude<DeliveryMethod, "pickup">;
+  method: Exclude<DeliveryMethod, "pickup" | "pudo_door">;
   rates(db: DbOrTx, req: RateRequest): Promise<Rate[] | null>;
 }

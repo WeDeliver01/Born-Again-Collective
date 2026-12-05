@@ -358,6 +358,17 @@ per parcel shown on the order). If Pudo does not answer in time, the admin's fla
 charged and marked as a fallback. Without a Pudo API key the old flow stays: the customer types
 the locker name and the admin books in the Pudo app.
 
+**Pudo to the door** (`pudo_door`). With door delivery on, the "To my door" tab at checkout shows
+Pudo next to The Courier Guy, priced live to the address the customer typed (Pudo prices a door by
+service level, so up to three levels are offered, cheapest first; from a drop-off locker it prices
+by box, as for a locker). The same markup applies. A locker price is keyed to the locker and a door
+price to the address, so a quote is never claimed for the other. Door prices are only asked for
+when no locker is chosen, and there is no flat price for the door: if Pudo does not answer, the
+option is left out and the courier is still offered. The checkout shows where each price is for
+("Collect from Engen Hatfield", "To 8 Hope Road, Hatfield"). The free delivery rule's "Pudo"
+covers both. Booking sends the customer's address as the delivery address and uses the service the
+customer chose, or the cheapest if Pudo no longer offers it.
+
 ---
 
 ## 6. Super admin
@@ -494,18 +505,18 @@ about 170 ms. The design keeps those trips off the shopper's path.
 Full scope was the target. Each phase ended with lint, typecheck, the full test suite against
 Postgres and a production build passing, and a browser check of the new screens.
 
-| Phase                         | Delivered                                                                                                                                                                                                                                                         | Status |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| **0. Foundation**             | Repo, CI, Docker, schema and migrations, auth (customer and admin), design system and brand tokens, admin shell, audit log, settings and encrypted credentials, job worker                                                                                        | Done   |
-| **1. Catalogue**              | Products (all three kinds), variants, inventory ledger, collections, images, price breaks, baptism quotes, gift box contents and add-ons, CSV import and export; storefront catalogue pages                                                                       | Done   |
-| **2. Cart and checkout**      | Cart, checkout, order creation with stock reservation, coupons, free-shipping threshold, manual EFT, order emails, unpaid-order expiry                                                                                                                            | Done   |
-| **3. Payments**               | Yoco and BobPay providers, webhooks with replay, refunds, transactions page                                                                                                                                                                                       | Done   |
-| **4. Delivery**               | Courier Guy (ShipLogic) quotes, booking, labels, tracking webhook and polling; Pudo lockers (API: locker search, live prices with markup, booking, labels, tracking; manual booking without a key); studio pickup; flat-rate fallback; fulfil flow; packing slips | Done   |
-| **5. Customers**              | Accounts, magic link and code, Google, order history and tracking, addresses, wishlist, reorder; POPIA export and erasure                                                                                                                                         | Done   |
-| **6. Admin depth**            | Dashboard analytics, quotes workflow, reviews moderation, logs, notification templates with preview and test send, business rules UI                                                                                                                              | Done   |
-| **7. Design system in admin** | Page builder with draft, preview, publish and versions; theme and brand; menus; announcement bar; FAQs; policy pages                                                                                                                                              | Done   |
-| **8. Recovery and messaging** | Abandoned bag email and WhatsApp with signed links and opt-out, bags reopened after expired card checkouts, WhatsApp shipping updates and STOP handling, review request emails, abandoned bags page                                                               | Done   |
-| **9. Hardening and launch**   | Rate limits, CSP, security review, accessibility audit and fixes, Playwright smoke suite, load test, backup script with a rehearsed restore, go-live checklist                                                                                                    | Done   |
+| Phase                         | Delivered                                                                                                                                                                                                                                                                              | Status |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| **0. Foundation**             | Repo, CI, Docker, schema and migrations, auth (customer and admin), design system and brand tokens, admin shell, audit log, settings and encrypted credentials, job worker                                                                                                             | Done   |
+| **1. Catalogue**              | Products (all three kinds), variants, inventory ledger, collections, images, price breaks, baptism quotes, gift box contents and add-ons, CSV import and export; storefront catalogue pages                                                                                            | Done   |
+| **2. Cart and checkout**      | Cart, checkout, order creation with stock reservation, coupons, free-shipping threshold, manual EFT, order emails, unpaid-order expiry                                                                                                                                                 | Done   |
+| **3. Payments**               | Yoco and BobPay providers, webhooks with replay, refunds, transactions page                                                                                                                                                                                                            | Done   |
+| **4. Delivery**               | Courier Guy (ShipLogic) quotes, booking, labels, tracking webhook and polling; Pudo lockers and Pudo to the door (API: locker search, live prices with markup, booking, labels, tracking; manual booking without a key); studio pickup; flat-rate fallback; fulfil flow; packing slips | Done   |
+| **5. Customers**              | Accounts, magic link and code, Google, order history and tracking, addresses, wishlist, reorder; POPIA export and erasure                                                                                                                                                              | Done   |
+| **6. Admin depth**            | Dashboard analytics, quotes workflow, reviews moderation, logs, notification templates with preview and test send, business rules UI                                                                                                                                                   | Done   |
+| **7. Design system in admin** | Page builder with draft, preview, publish and versions; theme and brand; menus; announcement bar; FAQs; policy pages                                                                                                                                                                   | Done   |
+| **8. Recovery and messaging** | Abandoned bag email and WhatsApp with signed links and opt-out, bags reopened after expired card checkouts, WhatsApp shipping updates and STOP handling, review request emails, abandoned bags page                                                                                    | Done   |
+| **9. Hardening and launch**   | Rate limits, CSP, security review, accessibility audit and fixes, Playwright smoke suite, load test, backup script with a rehearsed restore, go-live checklist                                                                                                                         | Done   |
 
 ---
 

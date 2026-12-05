@@ -131,6 +131,20 @@ export function summariseHours(list: ApiLocker["openinghours"]): string {
   return parts.join(", ");
 }
 
+/** Pudo's addresses often repeat a part ("Hatfield, Pretoria, Hatfield, Pretoria"). Keep the first of each. */
+export function tidyAddress(raw: string): string {
+  const seen = new Set<string>();
+  const parts: string[] = [];
+  for (const part of raw.split(",")) {
+    const p = part.trim().replace(/\s+/g, " ");
+    const k = p.toLowerCase();
+    if (!p || seen.has(k)) continue;
+    seen.add(k);
+    parts.push(p);
+  }
+  return parts.join(", ");
+}
+
 export function toLocker(l: ApiLocker): Locker | null {
   if (!l.code || !l.name) return null;
   const lat = Number(l.latitude);
@@ -138,7 +152,7 @@ export function toLocker(l: ApiLocker): Locker | null {
   return {
     code: String(l.code).trim(),
     name: String(l.name).trim(),
-    address: String(l.address ?? "").trim(),
+    address: tidyAddress(String(l.address ?? "")),
     town: String(l.place?.town ?? "").trim(),
     postalCode: String(l.place?.postalCode ?? "").trim(),
     lat: Number.isFinite(lat) && lat !== 0 ? lat : null,
@@ -395,6 +409,44 @@ const originBody = (o: Origin) =>
 
 export type PudoQuote = { kind: "price"; price: PudoPrice } | { kind: "unavailable"; reason: string };
 
+const parcelBody = (p: Parcel) => ({
+  submitted_length_cm: Math.max(1, Math.round(p.lengthMm / 10)),
+  submitted_width_cm: Math.max(1, Math.round(p.widthMm / 10)),
+  submitted_height_cm: Math.max(1, Math.round(p.heightMm / 10)),
+  submitted_weight_kg: Math.max(0.1, Math.round(p.weightGrams / 100) / 10),
+  ...(p.description ? { parcel_description: p.description } : {}),
+});
+
+/** POST /rates. Throws when Pudo cannot be reached or refuses, so the caller can fall back. */
+async function fetchRates(
+  db: DbOrTx,
+  creds: IntegrationCredentials,
+  req: { from: object; to: object; parcels: Parcel[]; correlationId: string },
+): Promise<ApiRate[]> {
+  const res = await callApi<{ rates?: ApiRate[] | null; message?: string }>(db, {
+    integration: "pudo",
+    operation: "rates",
+    method: "POST",
+    url: api(creds, "/rates"),
+    headers: auth(creds),
+    body: {
+      collection_address: req.from,
+      delivery_address: req.to,
+      parcels: req.parcels.map(parcelBody),
+      opt_in_rates: [],
+      opt_in_time_based_rates: [],
+    },
+    timeoutMs: 8_000,
+    correlationId: req.correlationId,
+  });
+  if (!res.ok) {
+    await markIntegrationResult(db, "pudo", `Rates HTTP ${res.status}`);
+    throw new Error(`Pudo rates HTTP ${res.status}`);
+  }
+  await markIntegrationResult(db, "pudo", null);
+  return res.data?.rates ?? [];
+}
+
 /**
  * Pudo's own price (before markup) for parcels to a locker. Throws when Pudo cannot be reached, so
  * the checkout can fall back to the flat rate; "unavailable" when the order does not go in a locker.
@@ -416,37 +468,14 @@ export async function quotePudo(
   if (!locker)
     return { kind: "unavailable", reason: "We could not find that locker. Please choose it again." };
   const parcel = req.parcels[0]!;
-  const res = await callApi<{ rates?: ApiRate[] | null; message?: string }>(db, {
-    integration: "pudo",
-    operation: "rates",
-    method: "POST",
-    url: api(creds, "/rates"),
-    headers: auth(creds),
-    body: {
-      collection_address: originBody(origin),
-      delivery_address: { terminal_id: locker.code },
-      parcels: [
-        {
-          submitted_length_cm: Math.max(1, Math.round(parcel.lengthMm / 10)),
-          submitted_width_cm: Math.max(1, Math.round(parcel.widthMm / 10)),
-          submitted_height_cm: Math.max(1, Math.round(parcel.heightMm / 10)),
-          submitted_weight_kg: Math.max(0.1, Math.round(parcel.weightGrams / 100) / 10),
-          ...(parcel.description ? { parcel_description: parcel.description } : {}),
-        },
-      ],
-      opt_in_rates: [],
-      opt_in_time_based_rates: [],
-    },
-    timeoutMs: 8_000,
+  const rates = await fetchRates(db, creds, {
+    from: originBody(origin),
+    to: { terminal_id: locker.code },
+    parcels: req.parcels,
     correlationId: req.correlationId,
   });
-  if (!res.ok) {
-    await markIntegrationResult(db, "pudo", `Rates HTTP ${res.status}`);
-    throw new Error(`Pudo rates HTTP ${res.status}`);
-  }
-  await markIntegrationResult(db, "pudo", null);
   const price = choosePudoRate(
-    res.data?.rates ?? [],
+    rates,
     parcel,
     locker.boxes.map((b) => b.name),
   );
@@ -454,6 +483,59 @@ export async function quotePudo(
     ? { kind: "price", price }
     : { kind: "unavailable", reason: "This order is too big for a locker." };
 }
+
+/**
+ * Prices to a door. From the store address Pudo prices by service level (overnight, economy...),
+ * so every level is offered, cheapest first, up to three. From a locker Pudo prices by box, as for
+ * a locker, so the order must fit one box.
+ */
+export function doorPrices(rates: ApiRate[], parcels: Parcel[]): PudoPrice[] {
+  const boxed = rates.some((r) => r.service_level?.dimensions || r.service_level?.box_type_name);
+  if (boxed) {
+    const one = parcels.length === 1 ? choosePudoRate(rates, parcels[0]!) : null;
+    return one ? [one] : [];
+  }
+  const byCode = new Map<string, PudoPrice>();
+  for (const r of rates) {
+    const sl = r.service_level ?? {};
+    const cost = randToCents(r.rate);
+    if (!sl.code || cost === null) continue;
+    const prev = byCode.get(sl.code);
+    if (prev && prev.costCents <= cost) continue;
+    byCode.set(sl.code, {
+      serviceCode: sl.code,
+      serviceName: sl.name ?? sl.code,
+      boxName: null,
+      costCents: cost,
+      estimate: pudoEstimate(sl.delivery_date_to ?? sl.delivery_date_from),
+    });
+  }
+  return [...byCode.values()].sort((a, b) => a.costCents - b.costCents).slice(0, 3);
+}
+
+/** Pudo's own prices (before markup) to the customer's address. Throws when Pudo cannot be reached. */
+export async function quotePudoDoor(
+  db: DbOrTx,
+  creds: IntegrationCredentials,
+  setting: PudoSetting,
+  req: { address: Address; parcels: Parcel[]; correlationId: string },
+): Promise<PudoPrice[]> {
+  if (!req.parcels.length) return [];
+  const origin = await originFor(db, setting);
+  if (!origin) throw new Error("Pudo origin is not set up");
+  const rates = await fetchRates(db, creds, {
+    from: originBody(origin),
+    to: pudoAddress(req.address),
+    parcels: req.parcels,
+    correlationId: req.correlationId,
+  });
+  return doorPrices(rates, req.parcels);
+}
+
+export const DOOR_NAME = "Pudo to your door";
+
+const doorRateName = (p: PudoPrice, count: number) =>
+  count > 1 ? `${DOOR_NAME}, ${p.serviceName}` : DOOR_NAME;
 
 const RATE_CACHE_MS = 10 * 60_000;
 
@@ -491,12 +573,73 @@ export async function pudoCheckoutRate(
   };
 }
 
+/**
+ * The checkout's Pudo to your door options: Pudo's live prices to the address the customer typed,
+ * with the store's markup. Null when Pudo is not set up in Integrations or door delivery is off;
+ * an empty list when Pudo has no price for that address. There is no flat rate for the door.
+ */
+export async function pudoDoorCheckoutRates(
+  db: DbOrTx,
+  req: { address: Address; parcels: Parcel[]; correlationId: string },
+): Promise<Rate[] | null> {
+  const creds = await getIntegrationCredentials(db, "pudo");
+  if (!creds?.config.apiKey) return null;
+  const setting = await getSetting(db, "shipping.pudo");
+  if (!setting.enabled || !setting.doorDelivery) return null;
+  const a = req.address;
+  const where = [
+    a.company ?? "",
+    a.line1,
+    a.line2 ?? "",
+    a.suburb ?? "",
+    a.city,
+    a.province,
+    a.postalCode,
+  ].map((s) => s.trim().toLowerCase());
+  const fingerprint = createHash("sha256")
+    .update(JSON.stringify([creds.mode, setting.origin, setting.originLockerId, where, req.parcels]))
+    .digest("base64url");
+  const prices = await viaCache(db, `rates:pudo_door:${fingerprint}`, [], RATE_CACHE_MS, () =>
+    quotePudoDoor(db, creds, setting, req),
+  );
+  return prices.map((p) => ({
+    method: "pudo_door" as const,
+    serviceCode: p.serviceCode,
+    serviceName: doorRateName(p, prices.length),
+    amountCents: applyMarkup(p.costCents, setting),
+    costCents: p.costCents,
+    estimate: p.estimate,
+  }));
+}
+
 /** What Pudo would charge to send an order now. For the admin, before booking. */
 export async function pudoQuoteForOrder(db: DbOrTx, orderId: string, lockerId: string): Promise<PudoQuote> {
   const creds = await credsOrThrow(db);
   const setting = await getSetting(db, "shipping.pudo");
   const parcels = await parcelsForOrder(db, orderId);
   return quotePudo(db, creds, setting, { lockerId, parcels, correlationId: orderId });
+}
+
+/** Pudo's price now for the service the customer chose (or the cheapest), to their address. */
+export async function pudoDoorQuoteForOrder(db: DbOrTx, orderId: string): Promise<PudoQuote> {
+  const creds = await credsOrThrow(db);
+  const setting = await getSetting(db, "shipping.pudo");
+  const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, orderId));
+  if (!order?.shippingAddress) return { kind: "unavailable", reason: "This order has no delivery address." };
+  const parcels = await parcelsForOrder(db, orderId);
+  const prices = await quotePudoDoor(db, creds, setting, {
+    address: order.shippingAddress,
+    parcels,
+    correlationId: order.number,
+  });
+  return pickDoorPrice(prices, order.delivery?.serviceCode);
+}
+
+function pickDoorPrice(prices: PudoPrice[], wanted: string | undefined): PudoQuote {
+  const price = prices.find((p) => p.serviceCode === wanted) ?? prices[0];
+  return price
+    ? { kind: "price", price }
+    : { kind: "unavailable", reason: "Pudo has no door delivery price for this address and parcel." };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -559,15 +702,16 @@ async function findExistingBooking(
 }
 
 /**
- * Book Pudo for an order, to the customer's locker, at Pudo's price now. The same three steps as
+ * Book Pudo for an order, to the customer's locker or door, at Pudo's price now. The same three steps as
  * The Courier Guy: claim the order with a placeholder (committed), call Pudo outside any
  * transaction, then record the result, so a double click or a crash never books twice.
  */
 export async function bookPudo(db: Db, actor: Actor, orderId: string) {
   const { order, placeholderId, parcels } = await db.transaction(async (tx) => {
     const order = await lockShippableOrder(tx, orderId);
-    if (order.delivery?.method !== "pudo" || !order.delivery.locker)
-      throw new OrderError("This order is not for a Pudo locker.");
+    const m = order.delivery?.method;
+    if (!(m === "pudo" && order.delivery?.locker) && !(m === "pudo_door" && order.shippingAddress))
+      throw new OrderError("This order is not for Pudo.");
     await credsOrThrow(tx);
     const parcels = await parcelsForOrder(tx, orderId);
     const [row] = await tx
@@ -576,7 +720,7 @@ export async function bookPudo(db: Db, actor: Actor, orderId: string) {
       .returning({ id: schema.shipments.id });
     return { order, placeholderId: row!.id, parcels };
   });
-  const locker = order.delivery!.locker!;
+  const locker = order.delivery!.method === "pudo" ? order.delivery!.locker! : null;
 
   const release = (reason: string) =>
     db.transaction(async (tx) => {
@@ -599,18 +743,19 @@ export async function bookPudo(db: Db, actor: Actor, orderId: string) {
     if (!origin)
       throw new OrderError(
         setting.origin === "dropoff"
-          ? "Enter your drop-off locker code in Business rules, Pudo lockers."
+          ? "Enter your drop-off locker code in Business rules, Pudo."
           : "Fill in the store address in Settings > Store profile first.",
       );
     const to = order.shippingAddress;
     let created = await findExistingBooking(db, creds, order.number);
     let serviceCode = created?.service_level_code ?? "";
     if (!created) {
-      const quote = await quotePudo(db, creds, setting, {
-        lockerId: locker.id,
-        parcels,
-        correlationId: order.number,
-      });
+      const quote = locker
+        ? await quotePudo(db, creds, setting, { lockerId: locker.id, parcels, correlationId: order.number })
+        : pickDoorPrice(
+            await quotePudoDoor(db, creds, setting, { address: to!, parcels, correlationId: order.number }),
+            order.delivery?.serviceCode,
+          );
       if (quote.kind === "unavailable") throw new OrderError(quote.reason);
       serviceCode = quote.price.serviceCode;
       const now = new Date().toISOString();
@@ -623,7 +768,7 @@ export async function bookPudo(db: Db, actor: Actor, orderId: string) {
         body: {
           collection_address: originBody(origin),
           collection_contact: contactFor(profile),
-          delivery_address: { terminal_id: locker.id },
+          delivery_address: locker ? { terminal_id: locker.id } : pudoAddress(to!),
           delivery_contact: {
             name: `${order.firstName} ${order.lastName}`.trim(),
             email: order.email,
@@ -658,7 +803,7 @@ export async function bookPudo(db: Db, actor: Actor, orderId: string) {
         {
           provider: "pudo",
           serviceCode: booked.service_level_code ?? serviceCode,
-          serviceName: `Pudo locker, ${locker.name}`,
+          serviceName: locker ? `Pudo locker, ${locker.name}` : DOOR_NAME,
           providerShipmentId: String(booked.id),
           trackingReference: shipmentRef(booked),
           quotedCents: order.shippingCents,
