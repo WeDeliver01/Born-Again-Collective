@@ -104,6 +104,24 @@ export const integrations = [
     ],
   },
   {
+    key: "pudo",
+    name: "Pudo lockers",
+    category: "shipping",
+    purpose:
+      "Locker search and live locker prices at checkout (with your markup from Business rules), plus booking, waybills, labels and tracking from the order.",
+    hasModes: true,
+    docsUrl: "https://api-pudo.co.za",
+    fields: [
+      {
+        name: "apiKey",
+        label: "API key",
+        secret: true,
+        required: true,
+        help: "From your Pudo (The Courier Guy Locker) account. Sandbox mode uses Pudo's sandbox, which needs its own key.",
+      },
+    ],
+  },
+  {
     key: "resend",
     name: "Resend",
     category: "email",

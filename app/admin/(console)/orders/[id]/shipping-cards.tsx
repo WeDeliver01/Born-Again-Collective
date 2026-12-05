@@ -5,6 +5,7 @@ import { getIntegrationCredentials } from "@/server/integrations/service";
 import { getSetting } from "@/server/settings/service";
 import { courierGuyRates } from "@/server/shipping/courier-guy";
 import { parcelsForOrder } from "@/server/shipping/packing";
+import { type PudoQuote, pudoQuoteForOrder } from "@/server/shipping/pudo";
 import { CARRIER_NAMES, SHIPMENT_STATUS_LABELS } from "@/server/shipping/shipments";
 import type { Rate } from "@/server/shipping/types";
 import { Field, Input, Select } from "@/ui/form";
@@ -12,6 +13,7 @@ import { formatDateTime, formatMoney } from "@/ui/format";
 import { Badge, Card, CardHeader } from "@/ui/surface";
 import {
   bookCourierAction,
+  bookPudoAction,
   cancelShipmentAction,
   manualShipmentAction,
   setStatusAction,
@@ -50,6 +52,10 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
 
   const db = getDb();
   const isCourier = o.delivery?.method === "courier_guy";
+  const locker = o.delivery?.method === "pudo" ? o.delivery.locker : undefined;
+  let pudoReady = false;
+  let pudoQuote: PudoQuote | null = null;
+  let pudoOrigin: { origin: "collect" | "dropoff"; originLockerId: string } | null = null;
   let rates: Rate[] = [];
   let parcels: Awaited<ReturnType<typeof parcelsForOrder>> = [];
   let courierReady = false;
@@ -75,13 +81,27 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
         }).catch(() => null)) ?? [];
   }
 
+  if (canShip && locker) {
+    const [creds, setting] = await Promise.all([
+      getIntegrationCredentials(db, "pudo"),
+      getSetting(db, "shipping.pudo"),
+    ]);
+    pudoReady = Boolean(creds);
+    pudoOrigin = setting;
+    parcels = await parcelsForOrder(db, o.id);
+    if (pudoReady) pudoQuote = await pudoQuoteForOrder(db, o.id, locker.id).catch(() => null);
+  }
+  const paid = o.shippingCents;
+
   return (
     <Card>
       <CardHeader
         title="Fulfilment"
         description={
-          canShip && o.delivery?.method === "pudo" && o.delivery.locker
-            ? `Pudo locker: ${o.delivery.locker.name}. Book it in the Pudo portal, then record the tracking number below.`
+          canShip && locker
+            ? pudoReady
+              ? `Pudo locker: ${locker.name} (${locker.id}).`
+              : `Pudo locker: ${locker.name}. Book it in the Pudo portal, then record the tracking number below.`
             : undefined
         }
       />
@@ -147,6 +167,52 @@ export async function FulfilmentCard({ order: o }: { order: Order }) {
               elsewhere below.
             </p>
           )
+        ) : null}
+
+        {canShip && locker && pudoReady ? (
+          <section className="space-y-3">
+            <h3 className="text-[15px] font-medium">Book Pudo</h3>
+            <div className="space-y-1 text-[13px] text-muted">
+              <p>
+                To {locker.name}
+                {locker.address ? `, ${locker.address}` : ""}.{" "}
+                {parcels.length === 1 ? "1 parcel" : `${parcels.length} parcels`}:{" "}
+                {parcels.map(fmtParcel).join("; ")}.
+              </p>
+              {pudoQuote?.kind === "price" ? (
+                <p>
+                  Pudo charges {formatMoney(pudoQuote.price.costCents)} now
+                  {pudoQuote.price.boxName ? ` for a ${pudoQuote.price.boxName} box` : ""}. The customer paid{" "}
+                  {formatMoney(paid)} for delivery
+                  {paid >= pudoQuote.price.costCents
+                    ? `, so you keep ${formatMoney(paid - pudoQuote.price.costCents)}.`
+                    : `, ${formatMoney(pudoQuote.price.costCents - paid)} less than Pudo's price.`}
+                  {o.delivery?.costCents
+                    ? ` At checkout Pudo's price was ${formatMoney(o.delivery.costCents)}.`
+                    : ""}
+                </p>
+              ) : pudoQuote?.kind === "unavailable" ? (
+                <p className="text-danger">
+                  {pudoQuote.reason} Send it by courier and record it below instead.
+                </p>
+              ) : (
+                <p>Pudo's price did not load. You can still book; Pudo prices it when it books.</p>
+              )}
+              <p>
+                {pudoOrigin?.origin === "dropoff"
+                  ? `You drop the parcel at locker ${pudoOrigin.originLockerId}. The drop-off PIN shows here after booking.`
+                  : "A Pudo courier collects the parcel from the store address in Store profile."}
+              </p>
+            </div>
+            {pudoQuote?.kind !== "unavailable" ? (
+              <ActionForm
+                action={bookPudoAction.bind(null, o.id)}
+                submitLabel="Book Pudo"
+                variant="gold"
+                confirm={`Book Pudo to ${locker.name} for this order?`}
+              />
+            ) : null}
+          </section>
         ) : null}
 
         {canShip ? (
@@ -225,8 +291,15 @@ export async function ShipmentsCard({ orderId }: { orderId: string }) {
       <ul className="divide-y divide-line">
         {shipments.map((s) => {
           const evs = events.filter((e) => e.shipmentId === s.id).reverse();
-          const pendingBooking =
-            s.provider === "courier_guy" && !s.providerShipmentId && s.status === "booked";
+          // A booking placeholder: claimed for the courier, not answered yet. A shipment recorded by
+          // hand has a tracking number and no courier id, and is not one.
+          const pendingBooking = !s.providerShipmentId && !s.trackingReference && s.status === "booked";
+          const pin =
+            s.provider === "pudo" ? (s.raw as { pincode?: string; dropoffLocker?: string } | null) : null;
+          const margin =
+            s.chargedCents && s.quotedCents !== null && s.status !== "cancelled"
+              ? s.quotedCents - s.chargedCents
+              : null;
           return (
             <li key={s.id} className="space-y-3 px-6 py-5 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -243,8 +316,19 @@ export async function ShipmentsCard({ orderId }: { orderId: string }) {
                   <p className="text-[12px] text-muted">
                     Booked {formatDateTime(s.bookedAt)}
                     {s.chargedCents ? ` · courier charge ${formatMoney(s.chargedCents)}` : ""}
+                    {margin !== null
+                      ? margin >= 0
+                        ? ` · you keep ${formatMoney(margin)}`
+                        : ` · ${formatMoney(-margin)} under the courier's charge`
+                      : ""}
                     {s.lastTrackedAt ? ` · checked ${formatDateTime(s.lastTrackedAt)}` : ""}
                   </p>
+                  {pin?.pincode && s.status === "booked" ? (
+                    <p className="text-[13px]">
+                      Drop-off PIN <span className="font-mono font-medium">{pin.pincode}</span>
+                      {pin.dropoffLocker ? ` at locker ${pin.dropoffLocker}` : ""}
+                    </p>
+                  ) : null}
                 </div>
                 <Badge
                   tone={
@@ -269,13 +353,33 @@ export async function ShipmentsCard({ orderId }: { orderId: string }) {
                     Print label
                   </a>
                 ) : null}
+                {s.provider === "pudo" && s.providerShipmentId ? (
+                  <>
+                    <a
+                      href={`/admin/shipments/${s.id}/label`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline"
+                    >
+                      Print waybill
+                    </a>
+                    <a
+                      href={`/admin/shipments/${s.id}/label?kind=sticker`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline"
+                    >
+                      Print sticker
+                    </a>
+                  </>
+                ) : null}
                 {s.trackingUrl ? (
                   <a href={s.trackingUrl} target="_blank" rel="noreferrer" className="underline">
                     {s.trackingUrl.includes("/orders/") ? "Customer's order page" : "Tracking link"}
                   </a>
                 ) : null}
-                {s.provider === "courier_guy" &&
-                s.trackingReference &&
+                {((s.provider === "courier_guy" && s.trackingReference) ||
+                  (s.provider === "pudo" && s.providerShipmentId)) &&
                 !["delivered", "cancelled"].includes(s.status) ? (
                   <ActionForm
                     action={trackNowAction.bind(null, orderId, s.id)}
@@ -289,9 +393,11 @@ export async function ShipmentsCard({ orderId }: { orderId: string }) {
                     submitLabel="Cancel shipment"
                     variant="danger"
                     confirm={
-                      s.provider === "courier_guy"
+                      s.provider === "courier_guy" && s.providerShipmentId
                         ? "Cancel this booking with The Courier Guy?"
-                        : "Mark this shipment cancelled?"
+                        : s.provider === "pudo" && s.providerShipmentId
+                          ? "Cancel this booking with Pudo?"
+                          : "Mark this shipment cancelled?"
                     }
                   />
                 ) : null}

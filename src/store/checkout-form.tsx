@@ -13,6 +13,7 @@ import {
   placeOrderAction,
   saveContactAction,
 } from "./checkout-actions";
+import { LockerPicker, type PickedLocker } from "./locker-picker";
 
 type Option = DeliveryResult["options"][number];
 
@@ -26,7 +27,8 @@ export interface CheckoutProps {
   provinces: readonly string[];
   paymentMethods: { method: string; label: string; detail: string }[];
   pickup: { enabled: boolean; address: string; hours: string };
-  lockers: { enabled: boolean; finderUrl: string };
+  /** search: customers pick from Pudo's own list (Pudo set up in Integrations). */
+  lockers: { enabled: boolean; finderUrl: string; search: boolean };
   subtotalCents: number;
   discountCents: number;
   vatRatePercent: number | null;
@@ -85,12 +87,17 @@ export function CheckoutForm(p: CheckoutProps) {
   );
   const [contact, setContact] = useState({ ...p.initial });
   const [lockerText, setLockerText] = useState("");
-  const locker: LockerChoice | null = useMemo(() => {
+  const [picked, setPicked] = useState<PickedLocker | null>(null);
+  const typedLocker: LockerChoice | null = useMemo(() => {
     const name = lockerText.trim().replace(/\s+/g, " ");
     return name.length >= 3
       ? { id: name.toLowerCase().slice(0, 60), name: name.slice(0, 120), address: "" }
       : null;
   }, [lockerText]);
+  const locker: LockerChoice | null = p.lockers.search
+    ? picked && { id: picked.id, name: picked.name, address: picked.address }
+    : typedLocker;
+  const lockerKey = locker?.id ?? "";
   const [options, setOptions] = useState<Option[]>([]);
   const [quoteId, setQuoteId] = useState("");
   const [loading, setLoading] = useState(false);
@@ -113,6 +120,7 @@ export function CheckoutForm(p: CheckoutProps) {
       contact.phone.length >= 9,
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the locker is keyed by its id
   const fetchOptions = useCallback(async () => {
     const n = ++seq.current;
     setLoading(true);
@@ -144,15 +152,21 @@ export function CheckoutForm(p: CheckoutProps) {
     );
     setOptions(wanted);
     setDeliveryMsg(
-      res.ok ? (wanted.length ? "" : "No delivery option for this address. Please contact us.") : res.message,
+      res.ok
+        ? wanted.length
+          ? ""
+          : type === "locker" && res.lockerNotice
+            ? `${res.lockerNotice} Choose courier delivery instead.`
+            : "No delivery option for this address. Please contact us."
+        : res.message,
     );
     setQuoteId((prev) => (wanted.some((o) => o.quoteId === prev) ? prev : (wanted[0]?.quoteId ?? "")));
-  }, [addr, contact.firstName, contact.lastName, contact.phone, type, locker]);
+  }, [addr, contact.firstName, contact.lastName, contact.phone, type, lockerKey]);
 
   useEffect(() => {
     if (
       type === "pickup" ||
-      (type === "locker" && locker && addressComplete) ||
+      (type === "locker" && lockerKey && addressComplete) ||
       (type === "delivery" && addressComplete)
     ) {
       const t = setTimeout(fetchOptions, 500);
@@ -160,7 +174,7 @@ export function CheckoutForm(p: CheckoutProps) {
     }
     setOptions([]);
     setQuoteId("");
-  }, [type, addressComplete, fetchOptions, locker]);
+  }, [type, addressComplete, fetchOptions, lockerKey]);
 
   const chosen = options.find((o) => o.quoteId === quoteId);
   const total = p.subtotalCents - p.discountCents + (chosen?.amountCents ?? 0);
@@ -306,7 +320,16 @@ export function CheckoutForm(p: CheckoutProps) {
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {type === "locker" ? (
+              {type === "locker" && p.lockers.search ? (
+                <div className="space-y-2 sm:col-span-2">
+                  <LockerPicker value={picked} onChange={setPicked} error={errors.locker} />
+                  <p className="text-[13px] text-muted">
+                    Pudo sends you a collection code when your parcel is in the locker. Your address below is
+                    used for your invoice.
+                  </p>
+                </div>
+              ) : null}
+              {type === "locker" && !p.lockers.search ? (
                 <div className="space-y-2 sm:col-span-2">
                   <F
                     label="Your Pudo locker"

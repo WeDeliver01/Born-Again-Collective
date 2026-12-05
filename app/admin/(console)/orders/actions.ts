@@ -1,8 +1,9 @@
 "use server";
 
+import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { type ActionState, bool, runAdmin, str } from "@/admin/action";
-import { getDb } from "@/db/client";
+import { getDb, schema } from "@/db/client";
 import { actorFor, requireAdmin } from "@/server/auth/admin";
 import { isUserError } from "@/server/errors";
 import { once, submissionKey } from "@/server/idempotency";
@@ -21,6 +22,7 @@ import {
 import { confirmPendingRefund, refundOrder } from "@/server/payments/refunds";
 import { randsToCents } from "@/server/settings/fields";
 import { bookCourierGuy, cancelCourierGuy, trackCourierGuy } from "@/server/shipping/courier-guy";
+import { bookPudo, cancelPudo, trackPudo } from "@/server/shipping/pudo";
 import { createManualShipment, SHIPMENT_STATUS_LABELS } from "@/server/shipping/shipments";
 
 const done = (id: string) => {
@@ -203,6 +205,22 @@ export async function bookCourierAction(
   });
 }
 
+export async function bookPudoAction(orderId: string, _: ActionState, _form: FormData): Promise<ActionState> {
+  return runCourier(orderId, async (actor) => {
+    const s = await bookPudo(getDb(), actor, orderId);
+    const pin = (s.raw as { pincode?: string } | null)?.pincode;
+    return `Booked with Pudo. Waybill ${s.trackingReference ?? ""}.${pin ? ` Drop-off PIN ${pin}.` : ""} The customer has been emailed.`;
+  });
+}
+
+async function shipmentProvider(shipmentId: string) {
+  const [s] = await getDb()
+    .select({ provider: schema.shipments.provider })
+    .from(schema.shipments)
+    .where(eq(schema.shipments.id, shipmentId));
+  return s?.provider ?? null;
+}
+
 export async function manualShipmentAction(
   orderId: string,
   _: ActionState,
@@ -228,7 +246,8 @@ export async function trackNowAction(
   _form: FormData,
 ): Promise<ActionState> {
   return runCourier(orderId, async () => {
-    const status = await getDb().transaction((tx) => trackCourierGuy(tx, shipmentId));
+    const track = (await shipmentProvider(shipmentId)) === "pudo" ? trackPudo : trackCourierGuy;
+    const status = await getDb().transaction((tx) => track(tx, shipmentId));
     return status ? `Tracking checked: ${SHIPMENT_STATUS_LABELS[status]}` : "The courier had no update.";
   });
 }
@@ -240,7 +259,8 @@ export async function cancelShipmentAction(
   form: FormData,
 ): Promise<ActionState> {
   return runCourier(orderId, async (actor) => {
-    await cancelCourierGuy(getDb(), actor, shipmentId, str(form, "reason") || "Cancelled by admin");
+    const cancel = (await shipmentProvider(shipmentId)) === "pudo" ? cancelPudo : cancelCourierGuy;
+    await cancel(getDb(), actor, shipmentId, str(form, "reason") || "Cancelled by admin");
     return "Shipment cancelled. The order is back to being prepared.";
   });
 }

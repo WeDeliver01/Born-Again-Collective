@@ -56,8 +56,8 @@ the detail behind each one.
 ## 6. Business rules (Admin > Business rules)
 
 - [ ] Orders: unpaid order windows for card and EFT, order limits.
-- [ ] Shipping: free-shipping threshold, studio pickup address and hours, Pudo price, fallback
-      courier rates.
+- [ ] Shipping: free-shipping threshold, studio pickup address and hours, Pudo fallback price,
+      Pudo markup and how parcels reach Pudo, fallback courier rates.
 - [ ] Marketing: abandoned bag reminders (on by default), review request delay.
 - [ ] Returns window, gift message length, VAT (off unless registered).
 
@@ -71,7 +71,8 @@ Use your own email and a low value. Delete nothing afterwards: the history is us
 - [ ] EFT: order, bank details email arrives, _Confirm EFT payment_ on the order in the admin.
 - [ ] Courier: fulfil a paid order, waybill and label print, tracking appears on the customer's
       order page.
-- [ ] Pudo: book in the Pudo app, _Mark shipped_ with the tracking number.
+- [ ] Pudo: search a locker at checkout, check the price includes your markup, pay, _Book Pudo_
+      on the order, print the label, tracking appears on the customer's order page.
 - [ ] Pickup: mark ready, customer email arrives, mark collected.
 - [ ] Abandoned bag: start checkout with your email, leave; the reminder arrives after an hour, its
       link restores the bag, its stop link works.

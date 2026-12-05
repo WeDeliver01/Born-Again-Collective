@@ -107,6 +107,8 @@ export const checkoutQuotes = pgTable(
     serviceCode: text("service_code").notNull(),
     serviceName: text("service_name").notNull(),
     amountCents: integer("amount_cents").notNull(),
+    /** What the courier charges us for this option, when known. Never shown to the customer. */
+    costCents: integer("cost_cents"),
     fallback: boolean("fallback").notNull().default(false),
     estimate: text("estimate"),
     addressKey: text("address_key").notNull(),

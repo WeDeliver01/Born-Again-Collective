@@ -211,8 +211,9 @@ export default async function Shipping({ searchParams }: { searchParams: Promise
             Courier Guy.
           </p>
           <p>
-            Pudo and other couriers booked elsewhere are tracked on the courier's own site. Mark them
-            delivered from the order when they arrive.
+            Pudo parcels booked from an order are checked on the same schedule. Parcels booked elsewhere (the
+            Pudo portal, other couriers) are tracked on the courier's own site. Mark them delivered from the
+            order when they arrive.
           </p>
         </div>
       </Card>

@@ -24,6 +24,8 @@ export interface Rate {
   serviceCode: string;
   serviceName: string;
   amountCents: number;
+  /** What the courier charges us, when it differs from what the customer pays (a markup). */
+  costCents?: number;
   estimate?: string;
 }
 
