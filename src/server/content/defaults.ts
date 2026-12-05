@@ -139,11 +139,11 @@ You may ask what information we hold about you, ask us to correct it, or ask us 
       text(
         "Shipping",
         `
-We deliver across South Africa.
+We deliver across South Africa with Pudo, to your door or to a Pudo locker near you.
 
 ## Options
 - **Pudo to your door**. The cost is calculated at checkout from your address and parcel size.
-- **Pudo locker** near you, priced by the size of your parcel.
+- **Pudo locker** near you. Choose it at checkout; the price depends on the size of your parcel. Pudo sends you a collection code when your parcel is in the locker.
 - **Collect** from our studio, free, where offered.
 
 ## Times

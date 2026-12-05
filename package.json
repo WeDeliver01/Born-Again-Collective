@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && pnpm build:worker",
-    "build:worker": "esbuild worker/index.ts scripts/migrate.ts scripts/grant-admin.ts scripts/send-test-emails.ts --bundle --platform=node --format=esm --target=node22 --outdir=dist --out-extension:.js=.mjs --alias:server-only=./worker/server-only.ts --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\"",
+    "build:worker": "esbuild worker/index.ts scripts/migrate.ts scripts/grant-admin.ts scripts/pudo-copy.ts scripts/send-test-emails.ts --bundle --platform=node --format=esm --target=node22 --outdir=dist --out-extension:.js=.mjs --alias:server-only=./worker/server-only.ts --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\"",
     "start": "next start",
     "worker": "tsx --conditions=react-server worker/index.ts",
     "lint": "biome check .",
