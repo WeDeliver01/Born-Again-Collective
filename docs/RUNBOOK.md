@@ -150,7 +150,15 @@ cause is fixed.
 ### Delivery
 
 Pudo is the only courier, to the customer's door or a Pudo locker. The Courier Guy was removed;
-its old orders still show, but are tracked on The Courier Guy's own site.
+its old orders still show, but are tracked on The Courier Guy's own site. To rewrite store copy that
+still names The Courier Guy (policy pages, home page, FAQs, announcements, message templates), run
+once on the server; each live page changed gets a new version you can restore from Pages, and
+anything it cannot rewrite safely is listed for you to edit:
+
+```bash
+docker compose -f compose.prod.yml run --rm migrate node dist/scripts/pudo-copy.mjs --dry-run
+docker compose -f compose.prod.yml run --rm migrate node dist/scripts/pudo-copy.mjs
+```
 
 - **Settings > Store profile**: the store address and phone. A Pudo courier collects from this
   address (unless you drop parcels at a locker), so Pudo quotes and bookings need it.
