@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { type DbOrTx, schema } from "@/db/client";
 import { type Actor, audit } from "@/server/audit";
 import { appKeyring, type Keyring, open, seal } from "@/server/crypto/secretbox";
 import { UserError } from "@/server/errors";
+import { enqueue } from "@/server/jobs/queue";
 import { getIntegration, type IntegrationDefinition, type IntegrationKey, integrations } from "./registry";
 
 export class IntegrationInputError extends UserError {}
@@ -39,6 +41,17 @@ export interface IntegrationUpdate {
   /** Secret field names to clear. */
   clearSecrets?: string[];
 }
+
+/**
+ * Work to queue when an integration is switched on. Operandis gets every past order (paged, see
+ * `src/server/analytics/operandis.ts`) and the catalogue.
+ */
+const onEnable: Partial<Record<string, (db: DbOrTx) => Promise<void>>> = {
+  operandis: async (db) => {
+    await enqueue(db, "operandis.backfill", { run: randomUUID() });
+    await enqueue(db, "operandis.products", {});
+  },
+};
 
 function hint(value: string): string {
   return value.length <= 4 ? "••••" : `••••${value.slice(-4)}`;
@@ -124,6 +137,10 @@ export async function saveIntegration(
       fieldErrors[field.name] = "Must be a number";
     if (value && field.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
       fieldErrors[field.name] = "Must be an email address";
+    if (value && field.type === "url" && !URL.canParse(value))
+      fieldErrors[field.name] = "Must be a web address";
+    if (value && field.type === "url" && URL.canParse(value) && new URL(value).protocol !== "https:")
+      fieldErrors[field.name] = "Must start with https://";
     if (value) publicConfig[field.name] = value;
   }
 
@@ -156,6 +173,10 @@ export async function saveIntegration(
     secrets[field.name] = incoming;
     hints[field.name] = hint(incoming);
   }
+  if (key === "operandis" && publicConfig.ordersUrl && !fieldErrors.ordersUrl) {
+    if (!/\/ingest\/orders\/?$/.test(publicConfig.ordersUrl))
+      fieldErrors.ordersUrl = "Paste the orders address, ending in /ingest/orders";
+  }
   if (Object.keys(fieldErrors).length)
     throw new IntegrationInputError("Some fields are invalid", fieldErrors);
 
@@ -184,6 +205,9 @@ export async function saveIntegration(
     .values({ integration: key, ...values })
     .onConflictDoUpdate({ target: schema.integrationConfigs.integration, set: values });
 
+  // In the same transaction, so a save that rolls back queues nothing.
+  if (update.enabled && !row?.enabled) await onEnable[key]?.(db);
+
   await audit(db, actor, {
     action: "integration.updated",
     entityType: "integration",
@@ -200,6 +224,15 @@ export async function saveIntegration(
     },
   });
   return getIntegrationView(db, key);
+}
+
+/** Whether an integration is switched on, without decrypting anything. */
+export async function isIntegrationEnabled(db: DbOrTx, key: IntegrationKey): Promise<boolean> {
+  const [row] = await db
+    .select({ enabled: schema.integrationConfigs.enabled })
+    .from(schema.integrationConfigs)
+    .where(eq(schema.integrationConfigs.integration, key));
+  return row?.enabled ?? false;
 }
 
 /** Decrypted credentials for provider code on the server. Returns null when not configured or off. */

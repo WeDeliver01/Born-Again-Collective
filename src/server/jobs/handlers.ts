@@ -2,6 +2,7 @@ import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { schema } from "@/db/client";
 import { env } from "@/env";
+import { operandisBackfillJob, operandisOrdersJob, operandisProductsJob } from "@/server/analytics/operandis";
 import { whatsappMessage } from "@/server/messaging/messages";
 import { whatsappJob } from "@/server/messaging/whatsapp";
 import { sendEmailJob } from "@/server/notifications/handler";
@@ -102,6 +103,9 @@ export const handlers: Record<string, JobHandler> = {
   "maintenance.prune_logs": pruneLogs,
   "notify.email": sendEmailJob,
   "notify.whatsapp": whatsappJob(whatsappMessage),
+  "operandis.backfill": operandisBackfillJob,
+  "operandis.orders": operandisOrdersJob,
+  "operandis.products": operandisProductsJob,
   "order.expire": expireOrderJob,
   "orders.expire_sweep": expireSweep,
   "reviews.request": reviewRequestJob,
@@ -111,6 +115,7 @@ export const handlers: Record<string, JobHandler> = {
 export const schedules: Schedule[] = [
   { type: "carts.recovery_sweep", everyMinutes: 5 },
   { type: "maintenance.prune_logs", everyMinutes: 24 * 60 },
+  { type: "operandis.products", everyMinutes: 60 },
   { type: "orders.expire_sweep", everyMinutes: 5 },
   { type: "shipments.track_sweep", everyMinutes: 15 },
 ];

@@ -13,6 +13,7 @@ const categories = [
   { key: "shipping", label: "Delivery" },
   { key: "email", label: "Email" },
   { key: "messaging", label: "Messaging" },
+  { key: "reporting", label: "Reporting" },
 ] as const;
 
 export default async function IntegrationsPage() {

@@ -16,7 +16,7 @@ export interface IntegrationField {
 export interface IntegrationDefinition {
   key: string;
   name: string;
-  category: "payments" | "shipping" | "email" | "messaging";
+  category: "payments" | "shipping" | "email" | "messaging" | "reporting";
   purpose: string;
   /** Whether a sandbox/live switch makes sense for this provider. */
   hasModes: boolean;
@@ -187,6 +187,34 @@ export const integrations = [
         required: false,
         placeholder: "v23.0",
         help: "Only change this when Meta retires the version in use.",
+      },
+    ],
+  },
+  {
+    key: "operandis",
+    name: "Operandis",
+    category: "reporting",
+    purpose:
+      "Sends every order (and each change to it) and the product list to Operandis for reporting. Switching it on sends all past orders too.",
+    hasModes: false,
+    docsUrl: "https://business.operandis.co.za",
+    fields: [
+      {
+        name: "ordersUrl",
+        label: "Orders ingest address",
+        secret: false,
+        required: true,
+        type: "url",
+        placeholder: "https://business.operandis.co.za/api/v1/businesses/.../stores/.../ingest/orders",
+        help: "The address Operandis gives you, ending in /ingest/orders. Products go to the same address ending in /ingest/products.",
+      },
+      {
+        name: "pushKey",
+        label: "Push key",
+        secret: true,
+        required: true,
+        placeholder: "myb_...",
+        help: "From Operandis. Sent only from the server, never to a browser.",
       },
     ],
   },
