@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { type DbOrTx, schema } from "@/db/client";
 import type { OrderStatus } from "@/db/schema/commerce";
+import { queueOperandisOrders } from "@/server/analytics/operandis";
 import { type Actor, audit } from "@/server/audit";
 import { UserError } from "@/server/errors";
 import { logger } from "@/server/logger";
@@ -176,7 +177,7 @@ export async function eraseCustomer(
   const now = new Date();
   const owned = or(eq(T.orders.customerId, customerId), eq(T.orders.email, c.email));
 
-  await db
+  const erasedOrders = await db
     .update(T.orders)
     .set({
       email: placeholder,
@@ -189,7 +190,8 @@ export async function eraseCustomer(
       delivery: sql`case when ${T.orders.delivery} ? 'locker' then ${T.orders.delivery} - 'locker' else ${T.orders.delivery} end`,
       updatedAt: now,
     })
-    .where(owned);
+    .where(owned)
+    .returning({ id: T.orders.id });
   await db
     .update(T.carts)
     .set({ email: "", phone: "", firstName: "", recoveryOptOut: true })
@@ -228,6 +230,11 @@ export async function eraseCustomer(
       updatedAt: now,
     })
     .where(eq(T.customers.id, customerId));
+  // Operandis holds a copy of each order: send the erased versions so it drops the name and email.
+  await queueOperandisOrders(
+    db,
+    erasedOrders.map((o) => o.id),
+  );
   await audit(db, actor, {
     action: source === "customer" ? "customer.erase_self" : "customer.erase",
     entityType: "customer",

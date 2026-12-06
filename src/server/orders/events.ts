@@ -1,5 +1,10 @@
 import { type DbOrTx, schema } from "@/db/client";
+import { queueOperandisOrders } from "@/server/analytics/operandis";
 
+/**
+ * Add to an order's timeline. Every change to an order writes one, so this is also where the
+ * change is queued for reporting (Operandis), in the same transaction.
+ */
 export async function addOrderEvent(
   db: DbOrTx,
   orderId: string,
@@ -15,4 +20,5 @@ export async function addOrderEvent(
     actorEmail: opts.actorEmail ?? null,
     visibleToCustomer: opts.visibleToCustomer ?? false,
   });
+  await queueOperandisOrders(db, [orderId]);
 }

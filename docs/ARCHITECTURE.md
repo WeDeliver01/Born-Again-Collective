@@ -272,7 +272,7 @@ Initial rules:
 ### 4.10 Platform tables
 
 `jobs` (queue and schedule), `webhook_inbox`, `api_call_log` (outbound requests to payment,
-courier, email and WhatsApp providers with status and latency, bodies redacted),
+courier, email, WhatsApp and reporting providers with status and latency, bodies redacted),
 `notifications_log` (every email and WhatsApp message with status), `audit_log`,
 `system_events` (errors and warnings worth an operator's attention), `integration_configs`
 (section 5), `rate_limits` (fixed-window counters for public actions, pruned daily).
@@ -323,6 +323,7 @@ was asked, with these safeguards:
 | Resend      | API key, from address                                                                                            |
 | SMTP        | Host, port, username, password, from address                                                                     |
 | WhatsApp    | Access token, phone number ID, approved template names and language, app secret and verify token for replies     |
+| Operandis   | Orders ingest address (ends in `/ingest/orders`) and push key                                                    |
 
 **Payment providers** follow the `Delicate-Engine` interface: `isEnabled`, `initiate` (create the
 hosted checkout with our order id as the idempotency key), `verifyNotification` (raw body,
@@ -336,6 +337,20 @@ headers, source IP), `refund`. Known behaviour carried over:
 Both are covered by integration tests (success, decline, partial amounts, repeated and replayed
 webhooks, wrong signatures). The owner has used both gateways live before; before launch, one
 low-value live order and refund per gateway confirms the keys (docs/GO-LIVE.md).
+
+**Operandis** (`src/server/analytics/operandis.ts`, business.operandis.co.za) receives orders and
+products for reporting. We push; Operandis never calls us. `addOrderEvent` queues the order
+(`operandis.orders`) in the same transaction as every order change, so a paid, cancelled or refunded
+order is sent again within seconds; nothing is queued while the integration is off. Switching it on
+queues `operandis.backfill`, which sends every past order in pages of 200 (Operandis's limit), and
+`operandis.products`, which also runs hourly and sends one product per variant (id, name, SKU,
+price, status, stock left for tracked stock) so order lines match by SKU. Order status is mapped to
+Operandis's five: refunded and partly refunded first, then cancelled, then paid, otherwise
+pending. Amounts are rand strings with VAT included. Operandis rejects a request with any field it
+does not know, so the payloads hold exactly the fields it accepts. A failed request retries with
+the job; records it refuses one by one come back with a 200 and are shown as the integration's
+last error and in System events. A POPIA erasure re-sends the customer's orders so Operandis
+holds the placeholder name and email.
 
 **Shipping providers** share one interface: `quote(parcels, from, to)`, `book(shipment)`,
 `label(shipment)`, `track(shipment)`, `cancel(shipment)`. Checkout asks every enabled provider in

@@ -119,7 +119,7 @@ We respect your privacy and handle your personal information in line with the Pr
 To process and deliver your orders, to send order and delivery updates, to answer your questions, and, only if you agree, to send you WhatsApp messages.
 
 ## Who we share it with
-Only with the companies needed to complete your order: our payment providers (Yoco, BobPay), our courier (Pudo) and our email provider. We never sell your information.
+Only with the companies needed to complete your order: our payment providers (Yoco, BobPay), our courier (Pudo), our email provider, and our reporting provider (Operandis), which receives order details such as your name, email address and what you bought so we can see how the shop is doing. We never sell your information.
 
 ## How long we keep it
 Order records are kept for as long as tax law requires. Everything else is deleted when you ask us to, or when you delete your account.

@@ -40,6 +40,9 @@ the detail behind each one.
 - [ ] Resend or SMTP, then Admin > Notifications > any template > _Send a test_ arrives.
 - [ ] WhatsApp (optional): templates approved by Meta, details saved, webhook verified in the Meta
       app.
+- [ ] Operandis (optional): orders ingest address and push key saved, switched on. Within a few
+      minutes the card shows a last successful call and the orders appear in Operandis. Content >
+      Privacy policy names Operandis under "Who we share it with".
 
 ## 5. Catalogue and content
 
