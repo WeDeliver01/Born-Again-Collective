@@ -21,7 +21,21 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses SHA-256 commit ids, which actions/checkout cannot fetch. A plain clone
+      # detects the format, and the ref is fetched by name: the pushed branch, or the pull
+      # request's head (GitHub keeps no merge ref for this repository).
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+          REF: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.number) || github.ref }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" clone -q --no-checkout --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git -c http.extraheader="$auth" fetch -q --depth=1 origin "$REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='Checked out %H %s'
+      # A fresh key per run; the tests that need one set their own, the rest read this.
+      - run: echo "APP_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
